@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it works — Veritas</title>
+  <meta name="description" content="How Veritas scores job offers: explainable rules, a fine-tuned classifier, a calibrated blend and a grounded explanation.">
+  <meta name="theme-color" content="#F7F5F0">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">Veritas</a>
+      <nav class="nav" aria-label="Main">
+        <a href="/">Check an offer</a>
+        <a href="/about" aria-current="page">How it works</a>
+        <a href="/report">Report a scam</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">How it works</p>
+      <h1 class="display">Four careful readers, <em>one score.</em></h1>
+      <p class="lede">Veritas combines rules you can read, a model trained on thousands of real and fake postings, and a short explanation that may only repeat what it can point to.</p>
+    </div>
+
+    <div class="cols">
+      <nav class="toc" aria-label="On this page">
+        <ol>
+          <li><a href="#rules">The rules</a></li>
+          <li><a href="#model">The model</a></li>
+          <li><a href="#score">The score</a></li>
+          <li><a href="#explanation">The explanation</a></li>
+          <li><a href="#accuracy">Accuracy</a></li>
+          <li><a href="#limits">Limits</a></li>
+          <li><a href="#privacy">Privacy</a></li>
+        </ol>
+      </nav>
+
+      <article class="prose">
+        <h2 id="rules" style="margin-top:0">The rules</h2>
+        <p>Twelve rules look for the patterns behind most job scams in India. Each one that fires quotes the exact line that triggered it, so you can judge it yourself.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Rule</th><th>What it looks for</th></tr></thead>
+            <tbody>
+              <tr><td>Fees</td><td>Registration, training, verification, &ldquo;refundable&rdquo; or joining fees. Sentences that <em>deny</em> a fee are ignored.</td></tr>
+              <tr><td>Equipment</td><td>Paying for a laptop, ID card, uniform or welcome kit.</td></tr>
+              <tr><td>Payment details</td><td>UPI IDs, payment links and &ldquo;scan the QR&rdquo; instructions.</td></tr>
+              <tr><td>Free email</td><td>A company is claimed, but the contact is a Gmail, Yahoo or Outlook address.</td></tr>
+              <tr><td>Domain mismatch</td><td>A known employer is named, but links or emails use a look-alike domain.</td></tr>
+              <tr><td>Chat-only recruiter</td><td>Telegram or WhatsApp as the only channel.</td></tr>
+              <tr><td>No interview</td><td>&ldquo;Direct joining&rdquo;, &ldquo;no interview&rdquo;, spot offers.</td></tr>
+              <tr><td>Urgency</td><td>Deadlines in hours, &ldquo;today only&rdquo;, limited seats.</td></tr>
+              <tr><td>Unrealistic pay</td><td>Pay far above Indian norms for interns, freshers or part-time work.</td></tr>
+              <tr><td>Task scams</td><td>Money for liking videos, rating products or &ldquo;prepaid tasks&rdquo;.</td></tr>
+              <tr><td>Sensitive details</td><td>Aadhaar, PAN, bank details or OTPs requested up front.</td></tr>
+              <tr><td>Short links</td><td>bit.ly and similar links that hide the destination.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="model">The model</h2>
+        <p>A text classifier reads the whole message and estimates how much it resembles known scams. It was trained on the public <em>Employment Scam Aegean Dataset</em> (17,880 real job postings, 866 of them fraudulent) and on 2,000 synthetic Indian offers: emails, WhatsApp messages and offer letters, half of them scams. Because scams are rare in the public data, the training loss weights them more heavily.</p>
+        <p>The model in use right now is <strong id="clf-name">loading&hellip;</strong>.</p>
+
+        <h2 id="score">The score</h2>
+        <p>The model&rsquo;s probability and the rules are blended into one number from 0 to 100:</p>
+        <div class="formula">score = 100 &times; &sigma;( a &middot; logit(p) + &Sigma; w<sub>r</sub> &middot; rule<sub>r</sub> + b )</div>
+        <p>The weights are learned on held-out data, with one constraint: a rule can only ever <em>raise</em> the score. Scores below <strong id="t-susp">&hellip;</strong> read as <em>Likely genuine</em>; from there to <strong id="t-scam">&hellip;</strong> as <em>Suspicious</em>; above that as <em>Likely scam</em>. The lower threshold is set so that at least nine in ten scams in the validation data are caught.</p>
+
+        <h2 id="explanation">The explanation</h2>
+        <p>A language model running on the same machine (Llama 3.1 8B or Qwen 2.5 7B through Ollama) writes the short explanation. It is shown only the verdict, the flagged lines and the offer itself. Its answer is then checked: if it mentions any number, link, email or handle that is not in the offer, the answer is thrown away and a plain template built from the flags is used instead.</p>
+
+        <h2 id="accuracy">Accuracy</h2>
+        <p>Measured on held-out data that was never used for training or tuning, at the <em>Suspicious</em> threshold:</p>
+        <div class="table-wrap">
+          <table id="metrics">
+            <thead><tr><th>Test set</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">Offers</th></tr></thead>
+            <tbody><tr><td colspan="5" class="muted">Loading the latest evaluation&hellip;</td></tr></tbody>
+          </table>
+        </div>
+        <p class="muted">Recall is the share of scams that were flagged. Precision is the share of flagged offers that really were scams.</p>
+
+        <h2 id="limits">Limits</h2>
+        <ul>
+          <li>Veritas cannot confirm that a company exists or that a person works there. A clean result is not a guarantee.</li>
+          <li>The Indian examples it learned from are synthetic. Real scams change quickly, and new tricks will be missed until the rules and training data catch up.</li>
+          <li>The public dataset is mostly American job ads from 2012&ndash;2014.</li>
+          <li>Screenshots are read with OCR, which can misread small, stylised or low-contrast text.</li>
+          <li>Messages in Hindi or other Indian languages are not yet supported.</li>
+        </ul>
+        <div class="callout">
+          <p class="small-caps">The one rule that never fails</p>
+          <p>A genuine employer will never ask you to pay to get a job.</p>
+        </div>
+
+        <h2 id="privacy">Privacy</h2>
+        <p>Offers are analysed in memory and discarded. They are not written to disk, and server logs record only timings and sizes, with email addresses and phone numbers removed. Nothing is sent to any outside service: the model and the language model both run locally.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Veritas is an aid to judgement, not a guarantee. If you have already paid or shared details, call 1930 or report at cybercrime.gov.in.</p>
+      <p><a href="/">Check an offer</a></p>
+    </div>
+  </footer>
+  <script>
+    fetch("/metrics").then(r => r.ok ? r.json() : Promise.reject()).then(m => {
+      document.getElementById("clf-name").textContent = m.classifier_label;
+      document.getElementById("t-susp").textContent = m.thresholds.suspicious;
+      document.getElementById("t-scam").textContent = m.thresholds.scam;
+      const tb = document.querySelector("#metrics tbody");
+      tb.replaceChildren(...m.rows.map(r => {
+        const tr = document.createElement("tr");
+        [r.name, r.precision.toFixed(2), r.recall.toFixed(2), r.f1.toFixed(2), r.n.toLocaleString("en-IN")].forEach((v, i) => {
+          const td = document.createElement("td"); td.textContent = v; if (i) td.className = "num"; tr.appendChild(td);
+        });
+        return tr;
+      }));
+    }).catch(() => {
+      document.querySelector("#metrics tbody").innerHTML = '<tr><td colspan="5" class="muted">Run <code>make train</code> to produce the evaluation.</td></tr>';
+      document.getElementById("clf-name").textContent = "not yet trained";
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "a": 1.2466,
+  "b": -0.36,
+  "weights": {
+    "fee_request": 2.6004,
+    "pay_for_equipment": 0.25,
+    "payment_channel": 0.25,
+    "free_email_company": 0.25,
+    "domain_mismatch": 0.25,
+    "messaging_only": 0.9735,
+    "no_interview": 0.8303,
+    "urgency": 1.5574,
+    "unrealistic_pay": 2.1466,
+    "task_scam": 2.1243,
+    "sensitive_documents": 0.25,
+    "short_link": 5.7236
+  },
+  "classifier": "tfidf-logreg",
+  "thresholds": {
+    "suspicious": 19,
+    "scam": 70
+  },
+  "formula": "score = round(100 * sigmoid(a * logit(p_clf) + sum(w_r * hit_r) + b))"
+}

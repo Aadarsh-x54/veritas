@@ -1,0 +1,17 @@
+{
+  "emscad_raw": 17880,
+  "synthetic_raw": 2000,
+  "emscad_dedup": 17356,
+  "synthetic_dedup": 2000,
+  "emscad_label_conflicts": 0,
+  "held_out_synthetic_groups": [
+    "genuine_job_post#v0",
+    "genuine_short_email#v2",
+    "genuine_short_email#v3",
+    "scam_fake_offer_letter#v0",
+    "scam_fake_offer_letter#v1",
+    "scam_short_hook#v0",
+    "scam_task#v1"
+  ],
+  "synthetic_test_share": 0.228
+}

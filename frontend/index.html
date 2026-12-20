@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Veritas — Check a job offer before you trust it</title>
+  <meta name="description" content="Paste a job or internship offer and Veritas shows the warning signs, with the exact lines that raised them.">
+  <meta name="theme-color" content="#F7F5F0">
+  <link rel="preload" href="/assets/fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">Veritas</a>
+      <nav class="nav" aria-label="Main">
+        <a href="/" aria-current="page">Check an offer</a>
+        <a href="/about">How it works</a>
+        <a href="/report">Report a scam</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ======================= input view ======================= -->
+    <section id="view-input" class="wrap" aria-labelledby="hero-title">
+      <div class="hero">
+        <p class="eyebrow">Job &amp; internship offers, India</p>
+        <h1 id="hero-title" class="display">Before you reply, <em>read it twice.</em></h1>
+        <p class="lede">Paste an offer, an email or a WhatsApp message, and Veritas will point to the exact lines that should give you pause.</p>
+      </div>
+
+      <form id="checker" class="checker" novalidate>
+        <div class="modes" role="tablist" aria-label="Input type">
+          <button type="button" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="true">Paste text</button>
+          <button type="button" role="tab" id="tab-file" aria-controls="panel-file" aria-selected="false" tabindex="-1">Upload a screenshot or PDF</button>
+        </div>
+
+        <div id="panel-text" role="tabpanel" aria-labelledby="tab-text" class="field">
+          <label for="offer-text" class="skip">Offer text</label>
+          <textarea id="offer-text" name="text" spellcheck="false"
+            placeholder="Paste the full message here, including the sender's email address or number if you have it."></textarea>
+        </div>
+
+        <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
+          <label class="drop" id="drop" for="offer-file">
+            <span>
+              <strong id="file-name">Choose a screenshot or PDF</strong>
+              <p>PNG, JPG, WEBP or PDF, up to 8 MB. The text is read on this server and then discarded.</p>
+            </span>
+            <input id="offer-file" type="file" accept="image/png,image/jpeg,image/webp,application/pdf">
+          </label>
+        </div>
+
+        <div class="actions">
+          <p class="note">Nothing you paste or upload is stored.</p>
+          <button class="btn" id="submit" type="submit">Check this offer</button>
+        </div>
+        <div id="working" class="working" hidden role="status"><i></i><span>Reading the offer&hellip;</span></div>
+        <p id="error" class="error" role="alert" hidden></p>
+      </form>
+
+      <section class="samples" aria-labelledby="samples-title">
+        <p id="samples-title" class="eyebrow">Or try a sample</p>
+        <ul id="sample-list"></ul>
+      </section>
+    </section>
+
+    <!-- ======================= results view ======================= -->
+    <section id="view-result" class="wrap results" hidden aria-labelledby="result-title" tabindex="-1">
+      <h1 id="result-title" class="skip">Result</h1>
+      <div class="result-head">
+        <div>
+          <p class="eyebrow">Risk score</p>
+          <div class="score" id="score" aria-describedby="verdict">0<small>/ 100</small></div>
+          <div class="scale" aria-hidden="true"><i id="scale-mark"></i></div>
+          <div class="scale-labels" aria-hidden="true"><span>Genuine</span><span>Scam</span></div>
+          <p class="verdict small-caps" id="verdict"></p>
+        </div>
+        <div>
+          <p class="eyebrow">What this means</p>
+          <p class="summary" id="summary"></p>
+          <ol class="steps" id="steps" aria-label="What to do next"></ol>
+          <p class="source-note" id="source-note"></p>
+        </div>
+      </div>
+
+      <div class="result-body">
+        <section aria-labelledby="flags-title">
+          <h2 id="flags-title">Red flags</h2>
+          <ol class="flags" id="flags"></ol>
+        </section>
+        <section aria-labelledby="offer-title">
+          <h2 id="offer-title">The offer, annotated</h2>
+          <div class="offer" id="offer" tabindex="0" aria-label="Offer text with flagged lines highlighted"></div>
+        </section>
+      </div>
+
+      <div class="again">
+        <button class="btn" type="button" id="again">Check another offer</button>
+        <a class="btn btn-quiet" href="/report">Report this offer</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Veritas is an aid to judgement, not a guarantee. If you have already paid or shared details, call 1930 or report at cybercrime.gov.in.</p>
+      <p><a href="/about">How it works and its limits</a></p>
+    </div>
+  </footer>
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

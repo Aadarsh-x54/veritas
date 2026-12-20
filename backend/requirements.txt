@@ -1,0 +1,11 @@
+# Runtime dependencies for the Veritas API (baseline classifier, OCR, explanations).
+fastapi==0.168.3
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+scikit-learn==1.9.1   # must match the version that saved model/baseline.joblib
+numpy==2.5.3
+scipy==1.18.1
+joblib==1.6.0
+pillow==13.0.0
+pymupdf==2.3
+pytesseract==0.3.13

@@ -1,0 +1,4 @@
+# Register the LoRA-tuned explainer with Ollama:  ollama create veritas-explainer -f training/Modelfile
+FROM ../model/veritas-explainer.gguf
+PARAMETER temperature 0
+PARAMETER num_ctx 4096

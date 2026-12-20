@@ -1,0 +1,4 @@
+# Extra dependencies to serve the fine-tuned transformer (model/transformer/).
+-r requirements.txt
+torch>=2.4
+transformers==5.27.1

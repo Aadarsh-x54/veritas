@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+data/raw/*.csv
+stored_offers/
+model/transformer/
+model/explainer-lora/merged/
+*.gguf
+.DS_Store
+data/processed/*.jsonl

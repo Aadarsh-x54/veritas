@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Report a scam — Veritas</title>
+  <meta name="description" content="Where to report a fake job or internship offer in India.">
+  <meta name="theme-color" content="#F7F5F0">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">Veritas</a>
+      <nav class="nav" aria-label="Main">
+        <a href="/">Check an offer</a>
+        <a href="/about">How it works</a>
+        <a href="/report" aria-current="page">Report a scam</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">Report a scam</p>
+      <h1 class="display">If it has already <em>cost you,</em> act today.</h1>
+      <p class="lede">The sooner a payment is reported, the better the chance it can be frozen. These are the official channels in India.</p>
+    </div>
+
+    <div class="cols">
+      <nav class="toc" aria-label="On this page">
+        <ol>
+          <li><a href="#paid">If you have paid</a></li>
+          <li><a href="#not-paid">If you have not paid</a></li>
+          <li><a href="#keep">What to keep</a></li>
+          <li><a href="#form">Share with Veritas</a></li>
+        </ol>
+      </nav>
+
+      <article class="prose">
+        <h2 id="paid" style="margin-top:0">If you have paid or shared bank details</h2>
+        <div class="callout">
+          <p class="small-caps">National cybercrime helpline</p>
+          <p class="big-number">1930</p>
+          <p>Call as soon as possible, ideally within a few hours of the payment. Then file a complaint at <a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a>.</p>
+        </div>
+        <p>Also call your bank or UPI app to block further debits, and change any password or PIN you may have shared.</p>
+
+        <h2 id="not-paid">If you have not paid</h2>
+        <p>Report the number or message through <em>Chakshu</em> on the Department of Telecommunications&rsquo; <a href="https://sancharsaathi.gov.in/sfc/" rel="noopener">Sanchar Saathi portal</a>. It accepts suspected fraud received by call, SMS or WhatsApp. Then block the sender, and report the account inside WhatsApp or Telegram.</p>
+        <p>If the message used a real company&rsquo;s name, tell that company too. Most large employers have a fraud-reporting address on their careers page.</p>
+
+        <h2 id="keep">What to keep</h2>
+        <ul>
+          <li>Screenshots of the whole conversation, with the sender&rsquo;s number or handle visible</li>
+          <li>The email, with its full address and any attachments</li>
+          <li>Payment receipts, UPI transaction IDs and the receiving UPI ID</li>
+          <li>Links you were sent, copied as text</li>
+        </ul>
+
+        <h2 id="form">Share an example with Veritas</h2>
+        <p class="muted">This is a sample page. The form below shows what a future reporting flow would collect; it does not send anything.</p>
+        <form class="form-grid" id="sample-form" novalidate>
+          <div>
+            <label for="r-channel">Where did you receive it?</label>
+            <select id="r-channel">
+              <option>WhatsApp</option><option>Telegram</option><option>Email</option><option>SMS</option><option>Job portal</option><option>Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="r-company">Company named in the offer <span class="hint">(optional)</span></label>
+            <input id="r-company" type="text" autocomplete="off">
+          </div>
+          <div>
+            <label for="r-text">The message <span class="hint">&mdash; please remove your own name and number</span></label>
+            <textarea id="r-text"></textarea>
+          </div>
+          <div>
+            <label for="r-paid">Did you pay anything?</label>
+            <select id="r-paid"><option>No</option><option>Yes</option><option>I would rather not say</option></select>
+          </div>
+          <label class="check"><input type="checkbox" id="r-consent"> I am happy for this example, without personal details, to be used to improve Veritas.</label>
+          <div class="actions" style="margin-top:0">
+            <p class="note" id="r-status" role="status">Sample only: nothing is sent.</p>
+            <button class="btn" type="submit">Preview report</button>
+          </div>
+        </form>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Veritas is not affiliated with the Government of India. Helpline numbers and portals are listed for your convenience.</p>
+      <p><a href="/">Check an offer</a></p>
+    </div>
+  </footer>
+  <script>
+    document.getElementById("sample-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      document.getElementById("r-status").textContent = "This is a sample page, so the report was not sent. Please use 1930 or cybercrime.gov.in.";
+    });
+  </script>
+</body>
+</html>
