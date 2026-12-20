@@ -19,17 +19,29 @@ session (or a new person) can pick up from here.
 | Tests | 51 pytest tests, all passing | `tests/` |
 | Packaging | Makefile, Dockerfile, docker-compose (app + Ollama), README with demo script | repo root |
 
-## In progress (started 2026-12-20)
+## Paused here (2026-12-20, 11:10 IST)
 
-1. **DistilRoBERTa fine-tune** (`make train-transformer`, about 1 hour on 2 CPU cores). The output goes to
-   `model/transformer/`, which is git-ignored because it is ~330 MB. Afterwards: `make blend eval`.
-2. **Explainer check with a real LLM** (`training/check_explainer_llm.py`), using Qwen2.5 1.5B / 0.5B through
-   transformers as a stand-in for Ollama. Output: `reports/explainer_check_*.md`.
-3. **LoRA training** of Qwen2.5-0.5B on the explanation set (`make lora`). Output: `model/explainer-lora/`.
-4. **LLM-written external test set** (`training/generate_synthetic_ollama.py --backend transformers`, 120 offers).
-   Output: `data/synthetic/synthetic_offers_llm.jsonl`, scored by `training/evaluate.py` as its own slice.
+Stopped on request. **Nothing below has produced output yet**:
 
-If a step above has no output file in the repo, it did not finish. Re-run it with the commands below.
+1. **DistilRoBERTa fine-tune.** It had reached step 20 of 652 when stopped, and no model was saved. The shipped app
+   uses the TF-IDF baseline, so all current metrics are the baseline's.
+2. **Explainer check with a real LLM** (Qwen2.5 1.5B / 0.5B through transformers, standing in for Ollama).
+3. **LoRA training** of Qwen2.5-0.5B on the 400 explanation examples.
+4. **LLM-written external test set** (120 offers), scored as its own slice by `training/evaluate.py`.
+
+New, untested-at-scale code added for these steps: `training/llm_backends.py` (Ollama or transformers),
+`training/check_explainer_llm.py`, and a `--backend transformers` option in `training/generate_synthetic_ollama.py`.
+All of them pass syntax checks, but none has been run to completion yet.
+
+**To resume everything in one go** (about 2.5 h on a 2-core CPU; it commits and pushes after each stage):
+
+```bash
+make setup-train && make data      # restores data/processed (git-ignored)
+bash training/run_remaining.sh
+```
+
+Needs `huggingface.co` and `*.hf.co` reachable for the model weights. Tell the next session:
+"Continue Veritas from PROGRESS.md".
 
 ## How to resume
 
