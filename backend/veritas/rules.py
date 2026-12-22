@@ -220,6 +220,16 @@ def _brands_in(text: str) -> list[str]:
     return found
 
 
+COMMON_TLDS = {"com", "in", "net", "org", "co", "io", "ai", "info", "biz", "xyz", "top", "online", "site", "live",
+               "click", "buzz", "shop", "icu", "work", "rest", "monster", "cyou", "tk", "ml", "ga", "app", "dev",
+               "jobs", "careers", "tech", "store", "link", "me", "us", "uk", "pro", "club", "space", "today"}
+
+
+def _looks_like_domain(domain: str) -> bool:
+    tld = domain.rsplit(".", 1)[-1]
+    return tld in COMMON_TLDS or (len(tld) == 2 and tld.isalpha())
+
+
 def _registered(domain: str) -> str:
     parts = domain.split(".")
     if len(parts) >= 3 and parts[-2] in ("co", "org", "net", "gov", "ac") and len(parts[-1]) == 2:
@@ -236,7 +246,7 @@ FEE_RE = re.compile(
     r"verification|document(?:ation)?|enrol?ment|kit|application|interview|visa|insurance|"
     r"refundable|caution|admin(?:istrative)?|lms|portal|activation|slot|seat|id)"
     r"(?:\s+(?:access|activation|booking|confirmation|verification))?\s*"
-    r"(?:fee|fees|charge|charges|deposit|amount|money|cost)\b"
+    r"(?:fee|fees|charge|charges|deposit|amount)\b"
     r"|\b(?:pay|deposit|transfer|send)\s+(?:a\s+|the\s+|an?\s+)?(?:small\s+|nominal\s+|one[- ]time\s+|"
     r"refundable\s+)?(?:amount|fee|fees|deposit|charges?)\b"
     r"|\b(?:pay|deposit|transfer|send)\s+(?:only\s+)?(?:₹|rs\.?|inr)\s*[\d,]+"
@@ -281,19 +291,31 @@ MSG_RE = re.compile(
 NO_INTERVIEW_RE = re.compile(
     r"\bno\s+(?:interview|interviews|test|written\s+test|technical\s+round|selection\s+process)\b"
     r"|\bwithout\s+(?:any\s+)?(?:an\s+)?(?:interview|test)\b"
-    r"|\bdirect\s+(?:joining|selection|offer|placement|appointment)\b"
+    r"|\bdirect\s+(?:joining|selection|offer|appointment)\b"
     r"|\b(?:selected|shortlisted)\s+(?:directly|without)\b"
     r"|\binterview\s+(?:is\s+)?not\s+(?:required|needed)\b"
     r"|\bspot\s+offer\b",
     re.I,
 )
 
+# "Immediately", "urgent" and "ASAP" are everyday words in genuine postings ("start immediately",
+# "urgent requirement"), so on their own they only count when tied to an action the candidate is
+# pushed to take (pay, confirm, reply, register...). Deadlines in hours and scarcity always count.
+_ACT = (r"(?:pay|paid|payment|deposit|transfer|send|share|confirm|register|registration|reply|"
+        r"contact(?!\s+(?:you|candidates|applicants|the\s+candidate))|call(?!\s+(?:you|candidates|applicants))|"
+        r"whatsapp|accept|complete|submit|book|block|secure|claim|join\s+(?:the\s+)?group)")
 URGENCY_RE = re.compile(
-    r"\burgent(?:ly)?\b(?!\s+hiring\b)|\bimmediately\b|\bwithin\s+(?:the\s+next\s+)?\d+\s*(?:hours?|hrs?|minutes?|mins?)\b"
-    r"|\btoday\s+only\b|\blimited\s+(?:seats|slots|vacancies|time|period)\b|\bonly\s+\d+\s+(?:seats|slots|positions)\s+left\b"
-    r"|\blast\s+(?:date|chance|day)\s+(?:is\s+)?today\b|\bhurry\b|\bact\s+(?:fast|now)\b|\bbefore\s+(?:it'?s\s+)?too\s+late\b"
-    r"|\boffer\s+(?:will\s+)?(?:expire|lapse|be\s+cancelled)\b|\bby\s+(?:tonight|end\s+of\s+(?:the\s+)?day|eod)\b"
-    r"|\basap\b|\bwithin\s+(?:today|tomorrow)\b",
+    r"\b" + _ACT + r"\b[^.\n]{0,30}\b(?:immediately|urgently|asap|right\s+now|right\s+away|at\s+the\s+earliest)\b"
+    r"|\b(?:immediately|urgently|asap)\b[^.\n]{0,12}\b" + _ACT + r"\b"
+    r"|\burgent(?:ly)?\b[^.\n]{0,20}\b(?:payment|deposit|confirmation|reply|response)\b"
+    r"|\btreat\s+(?:this|it)\s+as\s+(?:very\s+)?urgent\b"
+    r"|\bwithin\s+(?:the\s+next\s+)?\d+\s*(?:hours?|hrs?|minutes?|mins?)\b"
+    r"|\btoday\s+only\b|\blimited\s+(?:seats|slots|time\s+offer|period\s+offer)\b|\bonly\s+\d+\s+(?:seats|slots|positions)\s+(?:left|remaining)\b"
+    r"|\blast\s+(?:date|chance|day)\s+(?:is\s+|to\s+\w+\s+is\s+)?today\b|\bhurry\b|\bact\s+(?:fast|now)\b|\bbefore\s+(?:it'?s\s+)?too\s+late\b"
+    r"|\boffer\s+(?:will\s+)?(?:expire|lapse|be\s+cancell?ed|stands\s+cancell?ed)\b|\b(?:by|before|till|until)\s+(?:tonight|end\s+of\s+(?:the\s+)?day|eod|midnight)\b"
+    r"|\bvalid\s+(?:only\s+)?(?:till|until|for)\s+(?:today|tonight|\d+\s*(?:hours?|hrs?))\b"
+    r"|\bwithin\s+(?:today|tomorrow)\b|\b(?:otherwise|or\s+else|failing\s+which)\b[^.\n]{0,40}\b(?:cancell?ed|forfeit(?:ed)?|lapse|withdrawn|given\s+to\s+(?:another|other))\b"
+    r"|\b(?:jaldi|turant|abhi)\s+(?:karo|kare|karein|bhejo|pay|confirm)\b",
     re.I,
 )
 
@@ -390,7 +412,7 @@ def rule_domain_mismatch(segs, text):
                 continue
             candidates.append((m.group(0), m.group(1).lower()))
         for raw, dom in candidates:
-            if dom in FREE_EMAIL_DOMAINS or SHORT_RE.search(raw) or "." not in dom:
+            if dom in FREE_EMAIL_DOMAINS or SHORT_RE.search(raw) or "." not in dom or not _looks_like_domain(dom):
                 continue
             reg = _registered(dom)
             for brand in brands:
@@ -426,7 +448,12 @@ def rule_no_interview(segs, text):
                   "Being hired with no interview or assessment is a common sign of a scam.")]
 
 
+_EMPLOYER_PROMISE = re.compile(r"\b(?:we|we'll|we\s+will|will|shall|our\s+team|recruiter|hr)\b[^.\n]{0,40}"
+                               r"\b(?:contact|call|reach|respond\s+to|get\s+back\s+to|revert\s+to)\s+you\b", re.I)
+
+
 def rule_urgency(segs, text):
+    segs = [s for s in segs if not (_EMPLOYER_PROMISE.search(s.text) and not FEE_RE.search(s.text))]
     hit = _first(URGENCY_RE, segs, allow_negated=False)
     if not hit:
         return []

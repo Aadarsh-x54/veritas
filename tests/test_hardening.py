@@ -139,3 +139,28 @@ def test_sample_titles_do_not_give_away_answers():
     assert len(client.get("/samples").json()) == 10
     for word in ("scam", "fake", "genuine", "fraud"):
         assert word not in titles
+
+
+# ------------------------------------------------------------------ false-positive guards
+@pytest.mark.parametrize("text,rule", [
+    ("We will contact you within 24 hours if you are shortlisted.", "urgency"),
+    ("The role needs someone who can join immediately.", "urgency"),
+    ("Urgent requirement for a staff nurse in our ICU.", "urgency"),
+    ("Respond immediately to customer tickets during your shift.", "urgency"),
+    ("Health insurance cost is covered by the company.", "fee_request"),
+    ("We offer direct placement and contract roles.", "no_interview"),
+    ("Visit our websites.Microsoft partners are welcome.", "domain_mismatch"),
+])
+def test_everyday_phrases_do_not_fire(text, rule):
+    assert rule not in rules(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Offer valid till tonight only.",
+    "Kindly treat this as urgent.",
+    "Pay within 24 hours or the offer will be cancelled.",
+    "Please confirm immediately to block your slot.",
+    "Complete the payment today, otherwise your seat will be given to another candidate.",
+])
+def test_pressure_still_fires(text):
+    assert "urgency" in rules(text)
