@@ -7,7 +7,8 @@ Weights: each (source, label) cell gets equal total weight, so the score reads a
 Threshold: T_suspicious = highest integer in [15, 60] giving validation scam recall >= 0.90
            on every source slice. Rule weights are bounded below by 0.25.
 
-Usage: python training/fit_blend.py
+Usage: python training/fit_blend.py                     # baseline classifier (the default)
+       VERITAS_CLASSIFIER=transformer python training/fit_blend.py
 """
 from __future__ import annotations
 
@@ -35,7 +36,8 @@ def features(texts, clf):
 
 def main():
     val = load_split("val")
-    clf = load_classifier(MODEL)
+    import os
+    clf = load_classifier(MODEL, prefer=os.environ.get("VERITAS_CLASSIFIER", "baseline"))
     print("classifier:", clf.name)
     lp, R = features(val.text.tolist(), clf)
     y = val.label.values.astype(float)

@@ -1,0 +1,63 @@
+Loading weights:   0%|          | 0/101 [00:00<?, ?it/s]Loading weights:  14%|█▍        | 14/101 [00:00<00:01, 48.64it/s]Loading weights:  19%|█▉        | 19/101 [00:00<00:03, 24.40it/s]Loading weights:  22%|██▏       | 22/101 [00:00<00:03, 23.56it/s]Loading weights:  32%|███▏      | 32/101 [00:01<00:02, 33.95it/s]Loading weights:  36%|███▌      | 36/101 [00:01<00:01, 33.05it/s]Loading weights:  40%|███▉      | 40/101 [00:01<00:02, 29.11it/s]Loading weights:  44%|████▎     | 44/101 [00:01<00:01, 30.53it/s]Loading weights:  48%|████▊     | 48/101 [00:01<00:02, 23.38it/s]Loading weights:  51%|█████▏    | 52/101 [00:02<00:02, 16.71it/s]Loading weights:  55%|█████▌    | 56/101 [00:02<00:02, 18.31it/s]Loading weights:  58%|█████▊    | 59/101 [00:02<00:02, 19.21it/s]Loading weights:  63%|██████▎   | 64/101 [00:02<00:02, 14.80it/s]Loading weights:  65%|██████▌   | 66/101 [00:03<00:02, 14.33it/s]Loading weights:  73%|███████▎  | 74/101 [00:03<00:01, 22.86it/s]Loading weights:  77%|███████▋  | 78/101 [00:03<00:01, 17.59it/s]Loading weights:  80%|████████  | 81/101 [00:03<00:01, 15.94it/s]Loading weights:  83%|████████▎ | 84/101 [00:03<00:01, 16.76it/s]Loading weights:  91%|█████████ | 92/101 [00:04<00:00, 24.46it/s]Loading weights:  94%|█████████▍| 95/101 [00:04<00:00, 19.16it/s]Loading weights:  97%|█████████▋| 98/101 [00:04<00:00, 15.98it/s]Loading weights: 100%|██████████| 101/101 [00:04<00:00, 21.35it/s]
+[transformers] [1mRobertaForSequenceClassification LOAD REPORT[0m from: distilroberta-base
+Key                         | Status     | 
+----------------------------+------------+-
+lm_head.layer_norm.weight   | UNEXPECTED | 
+roberta.pooler.dense.weight | UNEXPECTED | 
+lm_head.dense.weight        | UNEXPECTED | 
+lm_head.dense.bias          | UNEXPECTED | 
+roberta.pooler.dense.bias   | UNEXPECTED | 
+lm_head.layer_norm.bias     | UNEXPECTED | 
+lm_head.bias                | UNEXPECTED | 
+classifier.dense.weight     | MISSING    | 
+classifier.out_proj.weight  | MISSING    | 
+classifier.out_proj.bias    | MISSING    | 
+classifier.dense.bias       | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+train rows: 5211 (scam 1211, genuine 4000); class weights [0.6513749957084656, 2.1515276432037354]
+step 20/652 loss 0.6846 ~53.0 min left
+step 40/652 loss 0.5411 ~46.4 min left
+step 60/652 loss 0.3927 ~44.3 min left
+step 80/652 loss 0.4473 ~43.6 min left
+step 100/652 loss 0.1282 ~41.9 min left
+step 120/652 loss 0.1485 ~41.9 min left
+step 140/652 loss 0.1811 ~41.4 min left
+step 160/652 loss 0.7993 ~39.0 min left
+step 180/652 loss 0.1165 ~36.9 min left
+step 200/652 loss 0.0829 ~34.7 min left
+step 220/652 loss 0.0690 ~32.8 min left
+step 240/652 loss 0.3979 ~31.0 min left
+step 260/652 loss 0.1416 ~29.3 min left
+step 280/652 loss 0.0901 ~27.6 min left
+step 300/652 loss 0.3875 ~25.9 min left
+step 320/652 loss 0.0474 ~24.2 min left
+step 340/652 loss 0.0663 ~22.5 min left
+step 360/652 loss 0.0042 ~21.0 min left
+step 380/652 loss 0.8730 ~19.4 min left
+step 400/652 loss 0.0044 ~17.9 min left
+step 420/652 loss 0.0076 ~16.4 min left
+step 440/652 loss 0.0503 ~14.9 min left
+step 460/652 loss 0.0790 ~13.5 min left
+step 480/652 loss 0.0056 ~12.0 min left
+step 500/652 loss 0.1627 ~10.6 min left
+step 520/652 loss 0.0025 ~9.2 min left
+step 540/652 loss 0.0058 ~7.8 min left
+step 560/652 loss 0.0632 ~6.4 min left
+step 580/652 loss 0.5770 ~5.0 min left
+step 600/652 loss 0.0422 ~3.6 min left
+step 620/652 loss 0.1299 ~2.2 min left
+step 640/652 loss 0.0206 ~0.8 min left
+step 652/652 loss 0.5199 ~0.0 min left
+{
+  "val_average_precision": 0.8707033239399434,
+  "val_f1_at_0.5": 0.7622377622377622,
+  "train_rows": 5211,
+  "base_model": "distilroberta-base",
+  "max_length": 192,
+  "epochs": 2,
+  "smoke": false
+}
+saved to /home/claude/veritas/model/transformer

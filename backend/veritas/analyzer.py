@@ -15,9 +15,14 @@ MAX_CHARS = 20_000
 class Analyzer:
     def __init__(self, model_dir: Path | str = DEFAULT_MODEL_DIR):
         self.model_dir = Path(model_dir)
-        self.classifier = load_classifier(self.model_dir)
         blend_path = self.model_dir / "blend.json"
         self.blend = Blend.load(blend_path) if blend_path.exists() else Blend()
+        # Load the classifier the blend was fitted for, so its weights and thresholds stay valid.
+        # $VERITAS_CLASSIFIER still overrides this.
+        fitted_for = "baseline" if self.blend.classifier == "tfidf-logreg" else (
+            "transformer" if self.blend.classifier.endswith("-finetuned") else None)
+        self.classifier = load_classifier(self.model_dir, prefer=None if not fitted_for else
+                                          __import__("os").environ.get("VERITAS_CLASSIFIER", fitted_for))
 
     def analyze(self, text: str, llm=None) -> dict:
         text = normalize((text or "").replace("\r\n", "\n")).strip()[:MAX_CHARS]

@@ -1,23 +1,23 @@
 {
-  "a": 1.2466,
-  "b": -0.36,
+  "a": 1.237,
+  "b": -0.3401,
   "weights": {
-    "fee_request": 2.6004,
+    "fee_request": 2.6723,
     "pay_for_equipment": 0.25,
     "payment_channel": 0.25,
     "free_email_company": 0.25,
     "domain_mismatch": 0.25,
-    "messaging_only": 0.9735,
-    "no_interview": 0.8303,
-    "urgency": 1.5574,
-    "unrealistic_pay": 2.1466,
-    "task_scam": 2.1243,
+    "messaging_only": 0.971,
+    "no_interview": 1.1517,
+    "urgency": 1.3948,
+    "unrealistic_pay": 2.1454,
+    "task_scam": 2.1183,
     "sensitive_documents": 0.25,
-    "short_link": 5.7236
+    "short_link": 5.7067
   },
   "classifier": "tfidf-logreg",
   "thresholds": {
-    "suspicious": 19,
+    "suspicious": 20,
     "scam": 70
   },
   "formula": "score = round(100 * sigmoid(a * logit(p_clf) + sum(w_r * hit_r) + b))"
