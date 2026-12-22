@@ -18,7 +18,10 @@ COPY samples samples
 COPY reports/metrics.json reports/metrics.json
 COPY model model
 
+RUN useradd --create-home --uid 10001 veritas && chown -R veritas /app
+USER veritas
 WORKDIR /app/backend
+ENV VERITAS_TRUST_PROXY=0
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD curl -fs http://localhost:8000/health || exit 1
 CMD ["uvicorn", "veritas.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

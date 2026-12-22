@@ -1,0 +1,12 @@
+{
+  "scam_01_registration_fee_email": "Selection email from an HR team",
+  "genuine_01_offer_letter": "Offer letter from an IT company",
+  "scam_02_whatsapp_task": "WhatsApp message about part-time work",
+  "genuine_02_interview_invite": "Interview invitation email",
+  "scam_03_laptop_kit_whatsapp": "Work-from-home offer on WhatsApp",
+  "genuine_03_internship_offer": "Internship offer email",
+  "scam_04_fake_offer_letter": "Formal offer of appointment",
+  "genuine_04_recruiter_whatsapp_followup": "Recruiter follow-up on WhatsApp",
+  "scam_05_virtual_internship_certificate": "Virtual internship selection email",
+  "genuine_05_job_post": "Job post for a trainee role"
+}

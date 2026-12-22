@@ -1,0 +1,141 @@
+"""Edge cases: obfuscated text, tricky negations, Hinglish, and API safety behaviour."""
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+import veritas.api as api
+from veritas.rules import normalize, run_rules
+
+client = TestClient(api.app)
+
+
+def rules(text):
+    return {f.rule for f in run_rules(normalize(text))}
+
+
+# ------------------------------------------------------------------ normalisation
+def test_normalize_keeps_length_and_maps_stylised_text():
+    text = "𝐏𝐚𝐲 𝐫𝐞𝐠𝐢𝐬𝐭𝐫𝐚𝐭𝐢𝐨𝐧 𝐟𝐞𝐞\u200b of ₹999\u00a0now"
+    out = normalize(text)
+    assert len(out) == len(text)
+    assert "Pay registration fee" in out and "\u200b" not in out and "\u00a0" not in out
+
+
+def test_stylised_scam_is_caught():
+    assert "fee_request" in rules("𝐏𝐚𝐲 𝐭𝐡𝐞 𝐫𝐞𝐠𝐢𝐬𝐭𝐫𝐚𝐭𝐢𝐨𝐧 𝐟𝐞𝐞 of Rs 999 today")
+
+
+def test_offsets_valid_after_normalisation():
+    from veritas.analyzer import Analyzer
+    r = Analyzer().analyze("Hello\u200b there.\n𝐏𝐚𝐲 registration fee of Rs 999 within 24 hours.")
+    for f in r["flags"]:
+        assert r["text"][f["start"]:f["end"]] == f["quote"]
+
+
+# ------------------------------------------------------------------ negation
+@pytest.mark.parametrize("text", [
+    "There is no refund of the registration fee of Rs 2,000.",
+    "A non-refundable security deposit of Rs 1500 is required.",
+    "We do not ask for money, but a training fee of Rs 999 is mandatory.",
+    "No interview needed. Pay the joining fee of Rs 1,000.",
+])
+def test_scam_phrasings_that_contain_negative_words(text):
+    assert "fee_request" in rules(text)
+
+
+@pytest.mark.parametrize("text", [
+    "We never charge any registration fee.",
+    "Infosys does not charge any fee at any stage of the recruitment process.",
+    "Beware: no genuine employer will ask for a security deposit.",
+    "There is no registration fee, and no deposit of any kind.",
+])
+def test_real_denials_stay_clean(text):
+    assert "fee_request" not in rules(text)
+
+
+# ------------------------------------------------------------------ phrasing coverage
+@pytest.mark.parametrize("text,rule", [
+    ("A fee of Rs 1,499 has to be paid before joining.", "fee_request"),
+    ("Charges of ₹750 are payable for the ID.", "fee_request"),
+    ("Registration ke liye Rs 999 jama karo aaj hi.", "fee_request"),
+    ("Fees jama karni hogi, 1500 rupees.", "fee_request"),
+    ("Details ke liye WhatsApp pe contact karo.", "messaging_only"),
+    ("Baaki baat Telegram par karenge, Telegram pe message karo.", "messaging_only"),
+])
+def test_more_phrasings(text, rule):
+    assert rule in rules(text)
+
+
+def test_long_input_is_fast():
+    import time
+    text = ("Please pay attention to the following details about the role. " * 400)[:20000]
+    t0 = time.perf_counter()
+    run_rules(text)
+    assert time.perf_counter() - t0 < 2.0
+
+
+# ------------------------------------------------------------------ API safety
+def test_security_headers():
+    r = client.get("/health")
+    for h in ("x-content-type-options", "content-security-policy", "referrer-policy", "x-frame-options"):
+        assert h in r.headers
+    assert r.json()["version"]
+
+
+def test_rate_limit(monkeypatch):
+    monkeypatch.setattr(api, "RATE_N", 2)
+    monkeypatch.setattr(api, "RATE_WINDOW", 60)
+    api._hits.clear()
+    body = {"text": "Your interview with our team is scheduled for Monday at 10 am."}
+    codes = [client.post("/analyze", json=body).status_code for _ in range(3)]
+    assert codes[:2] == [200, 200] and codes[2] == 429
+    api._hits.clear()
+
+
+def test_unexpected_error_is_generic(monkeypatch):
+    class Boom:
+        def analyze(self, text):
+            raise ValueError("secret internal detail")
+    monkeypatch.setattr(api, "get_analyzer", lambda: Boom())
+    r = TestClient(api.app, raise_server_exceptions=False).post(
+        "/analyze", json={"text": "A perfectly ordinary message about a job interview."})
+    assert r.status_code == 500 and "secret" not in r.text
+
+
+def test_validation_error_does_not_echo_input():
+    r = client.post("/analyze", json={"text": "x" * 50_000, "note": "private.person@gmail.com"})
+    assert r.status_code == 422 and "too long" in r.json()["detail"] and "private.person" not in r.text
+    r = client.post("/analyze", json={"wrong": "private.person@gmail.com"})
+    assert r.status_code == 422 and "private.person" not in r.text
+
+
+def test_huge_image_rejected():
+    buf = io.BytesIO()
+    Image.new("1", (7000, 7000), 1).save(buf, "PNG")
+    r = client.post("/analyze-file", files={"file": ("big.png", buf.getvalue(), "image/png")})
+    assert r.status_code == 415 and "too large" in r.json()["detail"]
+
+
+def test_password_pdf_rejected():
+    import pymupdf
+    doc = pymupdf.open()
+    doc.new_page().insert_text((72, 72), "Pay the training fee of Rs 2,500.")
+    data = doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="secret", owner_pw="owner")
+    r = client.post("/analyze-file", files={"file": ("locked.pdf", data, "application/pdf")})
+    assert r.status_code == 415 and "password" in r.json()["detail"].lower()
+
+
+def test_image_detected_by_content_not_name():
+    from tests_helpers import text_png
+    png = text_png("Pay registration fee of Rs 1999\nwithin 24 hours to confirm.")
+    r = client.post("/analyze-file", files={"file": ("upload.bin", png, "application/octet-stream")})
+    assert r.status_code == 200 and "fee_request" in {f["rule"] for f in r.json()["flags"]}
+
+
+def test_sample_titles_do_not_give_away_answers():
+    titles = " ".join(s["title"].lower() for s in client.get("/samples").json())
+    assert len(client.get("/samples").json()) == 10
+    for word in ("scam", "fake", "genuine", "fraud"):
+        assert word not in titles

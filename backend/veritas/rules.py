@@ -103,6 +103,34 @@ NEGATION_RE = re.compile(
 # --------------------------------------------------------------------------- #
 
 
+_INVISIBLE = {"\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u00ad"}
+_SPACES = {"\u00a0", "\u2007", "\u202f", "\u3000", "\t"}
+
+
+def normalize(text: str) -> str:
+    """Normalise text without changing its length, so offsets stay valid.
+
+    * stylised letters (WhatsApp "bold" maths letters, full-width digits) -> plain, via NFKC,
+      but only where NFKC maps one character to one character
+    * zero-width and soft-hyphen characters (used to break keyword filters) -> space
+    * non-breaking and other odd spaces -> space;  \r -> \n
+    """
+    import unicodedata
+
+    out = []
+    for ch in text or "":
+        if ch in _INVISIBLE or ch in _SPACES:
+            out.append(" ")
+        elif ch == "\r":
+            out.append("\n")
+        elif ord(ch) > 127:
+            n = unicodedata.normalize("NFKC", ch)
+            out.append(n if len(n) == 1 else ch)
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
 def segments(text: str) -> list[Segment]:
     """Split text into lines, then long lines into sentences, keeping offsets."""
     out: list[Segment] = []
@@ -122,8 +150,23 @@ def segments(text: str) -> list[Segment]:
     return out
 
 
+_CLAUSE_BREAK = re.compile(r"[.;!?]|\bbut\b|\bhowever\b|\bthough\b|\bwhereas\b", re.I)
+_NOT_A_DENIAL = re.compile(r"\b(?:no|non|not)[\s-]*refund|\bno\s+(?:extra|other|hidden)\b|\bnot\s+(?:only|just)\b", re.I)
+
+
 def _negated(seg: str, match_start: int) -> bool:
+    """True when the phrase at match_start is denied ("we never charge a fee").
+
+    Only looks back to the start of the current clause, and ignores phrases that sound negative
+    but support a scam ("no refund of the fee", "non-refundable deposit", "not only ... but").
+    """
     window = seg[max(0, match_start - 60):match_start]
+    breaks = list(_CLAUSE_BREAK.finditer(window))
+    if breaks:
+        window = window[breaks[-1].end():]
+    if _NOT_A_DENIAL.search(window + seg[match_start:match_start + 25]):
+        cleaned = _NOT_A_DENIAL.sub(" ", window)
+        return bool(NEGATION_RE.search(cleaned))
     return bool(NEGATION_RE.search(window))
 
 
@@ -197,7 +240,13 @@ FEE_RE = re.compile(
     r"|\b(?:pay|deposit|transfer|send)\s+(?:a\s+|the\s+|an?\s+)?(?:small\s+|nominal\s+|one[- ]time\s+|"
     r"refundable\s+)?(?:amount|fee|fees|deposit|charges?)\b"
     r"|\b(?:pay|deposit|transfer|send)\s+(?:only\s+)?(?:₹|rs\.?|inr)\s*[\d,]+"
-    r"|\brefundable\s+(?:amount|deposit)\b",
+    r"|\brefundable\s+(?:amount|deposit)\b"
+    r"|\b(?:fee|fees|charges?|deposit)\s+of\s+(?:₹|rs\.?|inr|rupees)\s*[\d,]+"
+    r"|\b(?:fee|fees|charges?|deposit|amount)\b[^.\n]{0,40}\b(?:to\s+be\s+paid|must\s+be\s+paid|has\s+to\s+be\s+paid|"
+    r"needs\s+to\s+be\s+paid|should\s+be\s+paid|is\s+payable|are\s+payable|is\s+mandatory|are\s+mandatory)\b"
+    r"|\b(?:fees?|charges?|paise|paisa|amount|deposit)\s+(?:jama|bharn[aie]|den[aie]|bhej(?:o|na|ni|ein|en))\b"
+    r"|\b(?:jama|bhej(?:o|na|ein|en)?|transfer)\s+(?:karo|karna|karein|karen|kare)\b[^.\n]{0,30}(?:₹|rs\.?|inr)\s*[\d,]+"
+    r"|(?:₹|rs\.?|inr)\s*[\d,]+\s*(?:/-)?\s*(?:jama|bhej(?:o|na|ein|en)?|pay)\s+(?:karo|karna|karein|karen|kare|now)\b",
     re.I,
 )
 
@@ -220,10 +269,12 @@ PAYLINK_RE = re.compile(
 
 MSG_RE = re.compile(
     r"\bt\.me/\S+|\bwa\.me/\S+|\bchat\.whatsapp\.com/\S+"
-    r"|\b(?:contact|message|ping|reach|text|dm|connect|join|chat)\b[^.\n]{0,40}\b(?:on|via|through|in)\s+"
+    r"|\b(?:contact|message|ping|reach|text|dm|connect|join|chat|baat)\b[^.\n]{0,40}\b(?:on|via|through|in|pe|par)\s+"
     r"(?:our\s+|my\s+|the\s+)?(?:telegram|whatsapp)\b"
     r"|\b(?:telegram|whatsapp)\s+(?:only|group|channel|id|handle|me)\b"
-    r"|\bonly\s+(?:on\s+|via\s+)?(?:telegram|whatsapp)\b",
+    r"|\bonly\s+(?:on\s+|via\s+)?(?:telegram|whatsapp)\b"
+    r"|\b(?:telegram|whatsapp)\s+(?:pe|par)\s+(?:contact|message|msg|baat)\b"
+    r"|\b(?:telegram|whatsapp)\s+(?:karo|karein|karen|kare)\b",
     re.I,
 )
 

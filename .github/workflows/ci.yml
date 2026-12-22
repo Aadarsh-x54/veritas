@@ -1,0 +1,36 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install Tesseract
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
+      - name: Install Python dependencies
+        run: pip install -r backend/requirements.txt pytest httpx
+      - name: Unit and API tests
+        env:
+          VERITAS_USE_LLM: "0"
+        run: python -m pytest tests -q
+      - name: Start the server
+        env:
+          VERITAS_USE_LLM: "0"
+        run: |
+          cd backend && nohup python -m uvicorn veritas.api:app --port 8000 > ../server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs localhost:8000/health && break; sleep 1; done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Browser end-to-end and accessibility checks
+        run: |
+          cd tests/e2e && npm install --no-audit --no-fund
+          CHROME=$(which google-chrome || which chromium) BASE=http://localhost:8000 node e2e.js

@@ -12,6 +12,8 @@
     steps: $("steps"), sourceNote: $("source-note"), flags: $("flags"), offer: $("offer"), again: $("again"),
   };
   let mode = "text";
+  const MAX_CHARS = 20_000;
+  let lastResult = null;
 
   // ---------------------------------------------------------------- tabs
   function setMode(next) {
@@ -50,6 +52,28 @@
     }
   });
 
+  // paste a screenshot straight into the text box -> switch to upload with that image
+  els.text.addEventListener("paste", (e) => {
+    const item = [...(e.clipboardData?.items || [])].find((i) => i.kind === "file" && /^image\//.test(i.type));
+    if (!item) return;
+    e.preventDefault();
+    const f = item.getAsFile();
+    const dt = new DataTransfer();
+    dt.items.add(new File([f], f.name || "pasted-screenshot.png", { type: f.type }));
+    els.file.files = dt.files;
+    els.file.dispatchEvent(new Event("change"));
+    setMode("file");
+  });
+  const lengthNote = document.createElement("p");
+  lengthNote.className = "note";
+  lengthNote.hidden = true;
+  els.panelText.appendChild(lengthNote);
+  els.text.addEventListener("input", () => {
+    const n = els.text.value.length;
+    lengthNote.hidden = n <= MAX_CHARS;
+    lengthNote.textContent = `Only the first ${MAX_CHARS.toLocaleString("en-IN")} characters will be checked (you have ${n.toLocaleString("en-IN")}).`;
+  });
+
   // ---------------------------------------------------------------- samples
   fetch(`${API}/samples`).then((r) => (r.ok ? r.json() : [])).then((list) => {
     list.forEach((s) => {
@@ -82,33 +106,56 @@
     els.submit.textContent = on ? "Checking\u2026" : "Check this offer";
   }
 
+  const TIMEOUT_MS = 90_000;
+  function post(url, init) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+    return fetch(url, { ...init, signal: ctl.signal }).finally(() => clearTimeout(timer));
+  }
+
   els.form.addEventListener("submit", async (e) => {
     e.preventDefault();
     hideError();
+    if (els.submit.disabled) return;
     let req;
     if (mode === "text") {
       const text = els.text.value.trim();
       if (text.length < 20) { showError("Please paste the full offer \u2014 at least a sentence or two."); els.text.focus(); return; }
-      req = fetch(`${API}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      req = post(`${API}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
     } else {
       const f = els.file.files[0];
       if (!f) { showError("Choose a screenshot or PDF first."); return; }
       if (f.size > 8 * 1024 * 1024) { showError("That file is larger than 8 MB."); return; }
       const body = new FormData();
       body.append("file", f);
-      req = fetch(`${API}/analyze-file`, { method: "POST", body });
+      req = post(`${API}/analyze-file`, { method: "POST", body });
     }
     busy(true);
     try {
       const res = await req;
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong. Please try again.");
+      if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Something went wrong (error ${res.status}). Please try again.`);
       render(data);
     } catch (err) {
-      showError(err.message === "Failed to fetch" ? "Veritas could not reach its server. Is it running?" : err.message);
+      const msg = err.name === "AbortError" ? "That took too long. Please try again, or paste a shorter text."
+        : /Failed to fetch|NetworkError|Load failed/i.test(err.message) ? "Veritas could not reach its server. Check your connection and try again."
+        : err.message;
+      showError(msg);
     } finally {
       busy(false);
     }
+  });
+
+  const copyBtn = document.getElementById("copy");
+  if (copyBtn) copyBtn.addEventListener("click", async () => {
+    if (!lastResult) return;
+    const d = lastResult;
+    const lines = [`Veritas check: ${d.score}/100, ${d.verdict}`, "", d.explanation.summary, ""];
+    if (d.flags.length) { lines.push("Red flags:"); d.flags.forEach((f, i) => lines.push(`${i + 1}. ${f.title}: \u201c${f.quote}\u201d`)); lines.push(""); }
+    lines.push("What to do:"); d.explanation.next_steps.forEach((s) => lines.push(`- ${s}`));
+    try { await navigator.clipboard.writeText(lines.join("\n")); copyBtn.textContent = "Copied"; }
+    catch { copyBtn.textContent = "Copy failed"; }
+    setTimeout(() => { copyBtn.textContent = "Copy result"; }, 1800);
   });
 
   els.again.addEventListener("click", () => {
@@ -126,6 +173,7 @@
   const SEV = { high: "High", medium: "Medium", low: "Low" };
 
   function render(d) {
+    lastResult = d;
     els.score.firstChild.nodeValue = String(d.score);
     els.scaleMark.style.left = `${d.score}%`;
     els.verdict.textContent = d.verdict;

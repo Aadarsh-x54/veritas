@@ -24,6 +24,7 @@
     </div>
   </header>
 
+  <noscript><div class="wrap"><p class="error">Veritas needs JavaScript to check an offer. Please enable it and reload.</p></div></noscript>
   <main id="main">
     <!-- ======================= input view ======================= -->
     <section id="view-input" class="wrap" aria-labelledby="hero-title">
@@ -42,7 +43,7 @@
         <div id="panel-text" role="tabpanel" aria-labelledby="tab-text" class="field">
           <label for="offer-text" class="skip">Offer text</label>
           <textarea id="offer-text" name="text" spellcheck="false"
-            placeholder="Paste the full message here, including the sender's email address or number if you have it."></textarea>
+            placeholder="Paste the full message here, including the sender's email address or number if you have it. You can also paste a screenshot."></textarea>
         </div>
 
         <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
@@ -101,6 +102,7 @@
 
       <div class="again">
         <button class="btn" type="button" id="again">Check another offer</button>
+        <button class="btn btn-quiet" type="button" id="copy">Copy result</button>
         <a class="btn btn-quiet" href="/report">Report this offer</a>
       </div>
     </section>

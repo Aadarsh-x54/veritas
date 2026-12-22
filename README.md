@@ -163,9 +163,9 @@ Plain HTML, CSS and JavaScript (no build step), served by FastAPI from `frontend
 ## 60-second demo script
 
 1. **(0–10 s)** Open `http://localhost:8000`. *"Veritas checks job offers for the scams that hit Indian students and freshers."*
-2. **(10–25 s)** Under **Try a sample**, click **Registration fee email**, then **Check this offer**. *"Score 100, Likely scam. Four flags: no interview, a 'refundable' registration fee, a 24-hour deadline, and a Gmail address posing as Infosys."* Hover a flag to show its highlighted line in the offer.
+2. **(10–25 s)** Under **Try a sample**, click **Selection email from an HR team** (sample 1), then **Check this offer**. *"Score 100, Likely scam. Four flags: no interview, a 'refundable' registration fee, a 24-hour deadline, and a Gmail address posing as Infosys."* Hover a flag to show its highlighted line in the offer.
 3. **(25–35 s)** Point to **What this means**. *"The explanation only repeats what it can quote. If the language model invents anything, a template takes over."*
-4. **(35–45 s)** Click **Check another offer**, choose **Offer letter**, and check it. *"A real Infosys letter scores near 0: official domain, interviews, a realistic CTC, and an explicit no-fee line."*
+4. **(35–45 s)** Click **Check another offer**, choose **Offer letter from an IT company** (sample 2), and check it. *"A real Infosys letter scores near 0: official domain, interviews, a realistic CTC, and an explicit no-fee line."*
 5. **(45–55 s)** Switch to **Upload a screenshot or PDF** and drop in a WhatsApp screenshot. *"OCR reads it locally."*
 6. **(55–60 s)** Open **How it works**. *"Rules, a classifier, a calibrated blend, and live metrics: 0.96 scam recall on held-out data."*
 

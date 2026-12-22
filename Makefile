@@ -3,7 +3,7 @@ PY ?= python3
 PORT ?= 8000
 
 .PHONY: help setup setup-train data synthetic synthetic-ollama train train-baseline train-transformer \
-        blend eval explanations lora test run docker screenshots clean
+        blend eval explanations lora test e2e resume run docker screenshots clean
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-20s %s\n",$$1,$$2}'
@@ -48,6 +48,12 @@ lora: explanations ## LoRA fine-tune the explainer (Qwen2.5-0.5B by default)
 
 test: ## Run the pytest suite
 	$(PY) -m pytest tests -q
+
+e2e: ## Browser end-to-end + accessibility checks (needs `make run` in another terminal and Chrome)
+	cd tests/e2e && npm install --no-audit --no-fund && node e2e.js
+
+resume: ## Run every remaining training step (see PROGRESS.md)
+	bash training/run_remaining.sh
 
 run: ## Start API + website on http://localhost:$(PORT)
 	cd backend && $(PY) -m uvicorn veritas.api:app --host 0.0.0.0 --port $(PORT)
