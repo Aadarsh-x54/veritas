@@ -38,7 +38,8 @@ Install Tesseract for screenshot OCR: `sudo apt install tesseract-ocr` / `brew i
 make setup-train
 make train              # download data -> splits -> baseline -> blend -> evaluation
 make train-transformer  # optional: fine-tune distilroberta-base, then `make blend eval`
-make test               # 51 tests: rules, API, OCR, model loading, explanation grounding
+make test               # 91 tests: rules, edge cases, API safety, OCR, model loading, grounding
+make e2e                # browser end-to-end + accessibility audit (needs `make run` and Chrome)
 ```
 
 Ten sample offers (five scams, five genuine) are in [`samples/`](samples/), and listed under **Try a sample** on the home page.
@@ -77,8 +78,8 @@ Every flag carries the full line (`quote`), the matched phrase, and character of
 
 ### 2. Classifier
 
-- **Shipped:** TF-IDF word 1–2-grams plus character 3–5-grams, with class-weighted logistic regression (`training/train_baseline.py`).
-- **Transformer:** `training/train_transformer.py` fine-tunes `distilroberta-base` (or MiniLM, via `--model`) with inverse-frequency **weighted cross-entropy** and majority-class **downsampling**. It runs on a CPU (about an hour) or a single GPU. Once `model/transformer/` exists, the backend uses it automatically. The script is tested with `--smoke`, which runs the full pipeline on a tiny random model.
+- **Shipped (default):** TF-IDF word 1–2-grams plus character 3–5-grams, with class-weighted logistic regression (`training/train_baseline.py`).
+- **Transformer (trained, not default):** `training/train_transformer.py` fine-tunes `distilroberta-base` (or MiniLM, via `--model`) with inverse-frequency **weighted cross-entropy** and majority-class **downsampling**. It was trained here for 2 epochs on CPU (~1 hour) and lost to the baseline on validation, see [`reports/model_comparison.md`](reports/model_comparison.md). The app always loads the classifier its blend was fitted for; to switch, run `VERITAS_CLASSIFIER=transformer python training/fit_blend.py` and start the API with the same variable. The 317 MB weights are git-ignored.
 
 ### 3. Calibrated blend (`backend/veritas/scoring.py`, `training/fit_blend.py`)
 
@@ -93,7 +94,12 @@ score = round(100 · sigmoid(z))
 
 ### 4. Explanations (`backend/veritas/explain.py`)
 
-A local model (default `qwen2.5:7b-instruct`, or `llama3.1:8b`) receives only the verdict, the flags with their quoted lines, and the offer text, at temperature 0 with JSON output. **Grounding check:** any number, email, URL, UPI ID or @handle in the answer that does not appear in the offer causes the answer to be rejected. The only exception is the 1930 helpline and cybercrime.gov.in. On rejection, or when Ollama is offline, a deterministic template builds the explanation from the flags.
+A local model (default `qwen2.5:7b-instruct`, or `llama3.1:8b`) receives only the verdict, the flags with their quoted lines, and the offer text, at temperature 0 with JSON output. Its answer must pass a **two-part grounding check**:
+
+1. **Facts:** any number, email, URL, UPI ID or @handle not present in the offer rejects the answer (the 1930 helpline and cybercrime.gov.in are allowed).
+2. **Reasons:** any concern it raises (mismatched details, pay level, no interview, urgency, chat-only contact, fees, documents, accusations such as "illegal") must match a flag that actually fired.
+
+On rejection, or when Ollama is offline, a deterministic template builds the explanation from the flags. `training/check_explainer_llm.py` runs real models through this path and reports what the check caught: see `reports/explainer_check_*.md`. The concept check was added after the first run showed a model inventing reasons ("discrepancies in location", "low salary") that contained no invented numbers and so passed the fact check.
 
 **LoRA (optional):** `make lora` builds 400 grounded examples (`training/make_explanation_dataset.py`; each target passes the same grounding check) and trains a LoRA adapter (`training/train_lora.py`, default `Qwen2.5-0.5B-Instruct`, `--model Qwen/Qwen2.5-7B-Instruct --load-4bit` on a GPU). Export instructions for Ollama are in the script header and in `training/Modelfile`.
 
@@ -109,24 +115,25 @@ Held-out test set, final score at the *Suspicious* threshold (full report: [`rep
 
 | Test slice | Precision | Recall (scams) | F1 | ROC AUC | n |
 |---|---|---|---|---|---|
-| All test data | 0.884 | **0.961** | 0.921 | 0.993 | 3,059 |
-| EMSCAD public postings | 0.750 | **0.891** | 0.814 | 0.988 | 2,604 |
-| Synthetic India offers, unseen templates | 0.970 | **1.000** | 0.985 | 1.000 | 455 |
+| All test data | 0.905 | **0.958** | 0.930 | 0.994 | 3,059 |
+| EMSCAD public postings | 0.790 | **0.883** | 0.834 | 0.989 | 2,604 |
+| Synthetic India offers, unseen templates | 0.974 | **1.000** | 0.987 | 1.000 | 455 |
 
 Confusion matrix (all test data):
 
 | | Predicted genuine | Predicted scam |
 |---|---|---|
-| Actual genuine | 2,658 | 45 |
-| Actual scam | 14 | 342 |
+| Actual genuine | 2,667 | 36 |
+| Actual scam | 15 | 341 |
 
 **Reading these honestly:**
 
-- Overall scam recall meets the ≥ 0.90 target. On EMSCAD alone it is 0.891, just short. That slice is long US job ads from 2012–2014, where the baseline is weakest, and the transformer is the intended fix.
+- Overall scam recall meets the ≥ 0.90 target. On EMSCAD alone it is 0.883, just short. That slice is long US job ads from 2012–2014.
+- **The fine-tuned DistilRoBERTa did not beat the baseline** (validation average precision 0.865 vs 0.963), and no ensemble of the two helped, so the baseline stays the default. Setup, numbers and what to try on a GPU are in [`reports/model_comparison.md`](reports/model_comparison.md).
 - The synthetic slice holds out whole phrasing skeletons, but one generator made all of it, so it is easier than real messages.
 - See [`data/README.md`](data/README.md) for sources, labels and limits.
 
-These numbers are for the shipped **TF-IDF baseline**. After `make train-transformer blend eval`, the report and the About page update automatically.
+These numbers are for the shipped **TF-IDF baseline**. The report and the About page are regenerated by `make blend eval`.
 
 ---
 
@@ -147,6 +154,20 @@ curl -s localhost:8000/analyze -H 'Content-Type: application/json' \
 **Privacy:** offers are processed in memory only. Logs contain the method, path, status, timing and text length, and pass through a filter that removes emails and phone numbers. Storage is off unless you set `VERITAS_STORE_OFFERS=1`.
 
 Environment variables: `VERITAS_LLM`, `OLLAMA_HOST`, `VERITAS_USE_LLM=0` (template only), `VERITAS_CLASSIFIER=baseline|transformer`, `VERITAS_MODEL_DIR`.
+
+---
+
+## Reliability and safety
+
+- **Obfuscation-resistant rules:** text is normalised without changing its length (stylised "bold" WhatsApp letters, full-width digits, zero-width and non-breaking characters), so highlights still line up.
+- **Negation that understands scams:** "we never charge a fee" is a denial; "no refund of the fee", "non-refundable deposit" and "we don't ask for money, but…" are not.
+- **Measured false alarms:** on 5,339 genuine validation/test postings, the noisiest rule (urgency) fires on 0.4% (it was 5.8% before it required pressure aimed at the candidate); every other rule is at or below 0.1%.
+- **Hinglish:** common fee and contact phrasings ("Rs 999 jama karo", "WhatsApp pe contact karo").
+- **API:** per-client rate limit (`VERITAS_RATE_LIMIT`, default 30 checks a minute), security headers including a strict CSP, generic 500 errors, validation errors that never echo the submitted text, request size limits.
+- **Uploads:** content-based type detection, a 40-megapixel cap against decompression bombs, OCR timeouts, password-protected PDF handling, OCR run off the event loop.
+- **Frontend:** request timeout, paste a screenshot straight into the text box, long-text warning, Copy result, a no-JavaScript message, sample titles that do not give the answer away.
+- **Testing:** 91 pytest tests plus a browser end-to-end run (`make e2e`) with an axe-core WCAG audit of every page at three screen widths, a keyboard check and a real PDF upload. GitHub Actions runs both on every push.
+- **Container:** runs as a non-root user.
 
 ---
 

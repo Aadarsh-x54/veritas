@@ -44,3 +44,21 @@ def test_prompt_contains_only_flags_and_text():
     flags = run_rules(OFFER)
     prompt = build_prompt(OFFER, "Likely scam", 97, flags)
     assert OFFER in prompt and all(f.quote in prompt for f in flags)
+
+
+def test_concept_check_rejects_reasons_without_a_flag():
+    from veritas.explain import check_answer
+    text = "Offer from TCS. Pay the refundable training fee of Rs 2,999 to tcshr@ybl."
+    flags = run_rules(text)
+    assert check_answer("It asks you to pay a training fee, so do not pay.", text, flags, 95) == []
+    assert check_answer("There are discrepancies between the location and contact details.", text, flags, 95)
+    assert check_answer("It offers a low salary and skips the interview.", text, flags, 95)
+    assert check_answer("There is pressure to act quickly.", text, flags, 95)
+
+
+def test_llm_answer_with_unsupported_reason_falls_back():
+    fake = lambda prompt: json.dumps({"summary": "This is a scam: the recruiter is pushing you to act quickly.",
+                                      "next_steps": ["Do not pay."]})
+    text = "Please pay the registration fee of Rs 2,499 to hr22@ybl."
+    exp = explain(text, "Likely scam", 97, run_rules(text), llm=fake)
+    assert exp["source"].startswith("template")

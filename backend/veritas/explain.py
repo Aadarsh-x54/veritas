@@ -2,9 +2,11 @@
 
 1. If Ollama is reachable, a local model (default qwen2.5:7b-instruct) writes the explanation
    from a prompt that contains ONLY the verdict, the flags with their quoted lines, and the offer.
-2. The output is validated: every number, email, URL, UPI ID and @handle it mentions must occur in
-   the offer text (or be in a small allowlist such as the 1930 helpline). Anything else is treated
-   as an invented fact and the answer is discarded.
+2. The output is validated twice. (a) Facts: every number, email, URL, UPI ID and @handle it mentions
+   must occur in the offer text (or be in a small allowlist such as the 1930 helpline). (b) Reasons:
+   every concern it raises (mismatched details, pay level, no interview, urgency, chat-only contact,
+   fees, documents...) must correspond to a flag that actually fired. If either check fails, the
+   answer is discarded.
 3. Otherwise - or if Ollama is not running - a deterministic template builds the explanation from
    the flags. The template can never invent facts because it only re-uses flag quotes.
 """
@@ -49,7 +51,10 @@ SYSTEM = (
     "You explain job-offer risk assessments to job seekers in India. You are given the verdict, the "
     "red flags that a rule engine found (each with the exact quoted line), and the offer text. "
     "Rules: use ONLY the information given. Do not add company facts, names, numbers, links, laws or "
-    "statistics that are not in the input. Do not mention flags that are not listed. Write plain, calm "
+    "statistics that are not in the input. Give as reasons ONLY the red flags listed, in your own words; "
+    "never add other reasons (such as mismatched details, pay level, missing interviews, urgency or contact "
+    "methods) unless that flag is listed. If no red flags are listed, say that none of the checked warning "
+    "signs were found and do not guess at reasons. Write plain, calm "
     "English for a non-expert. Reply with JSON only: "
     '{"summary": "<2-3 sentences>", "next_steps": ["<short imperative step>", "..."]} '
     "with 2 to 4 next steps."
@@ -81,6 +86,56 @@ def ungrounded_facts(output: str, source: str) -> list[str]:
         if _norm(tok) not in src:
             bad.append(tok)
     return bad
+
+
+# --------------------------------------------------------------------------- concept-level grounding
+# A claimed *reason* must match a flag that actually fired. Each entry: (pattern, rules that support it,
+# whether the offer text itself mentioning the words is enough).
+_C = lambda p: re.compile(p, re.I)  # noqa: E731
+CONCEPTS = [
+    ("mismatched details", _C(r"\b(?:mismatch\w*|discrepanc\w*|inconsisten\w*|do(?:es)?\s*(?:not|n't)\s+match)\b"),
+     {"domain_mismatch", "free_email_company"}, False),
+    ("pay level", _C(r"\b(?:high|unrealistic|too\s+good|excessive|inflated|generous)\b[^.]{0,20}\b(?:salary|stipend|pay|income|earnings?|rates?|package)\b"),
+     {"unrealistic_pay", "task_scam"}, False),
+    ("low pay", _C(r"\blow\s+(?:salary|stipend|pay|income|wages?)\b"), set(), False),
+    ("no interview", _C(r"\b(?:no|lack\s+of|without|skips?|skipping|absence\s+of)\s+(?:an?\s+|any\s+)?interview"),
+     {"no_interview"}, False),
+    ("urgency", _C(r"\b(?:pressure\w*|urgen\w*|hurry|rush\w*|deadline|act\s+fast|act\s+quickly|quickly)\b"),
+     {"urgency"}, False),
+    ("chat-only contact", _C(r"\b(?:unverified\s+communication|chat\s+apps?|messaging\s+apps?|only\s+(?:on|via|through)\s+(?:telegram|whatsapp)|restricted\s+contact)"),
+     {"messaging_only"}, False),
+    ("missing contact details", _C(r"\b(?:lack\s+of|no|missing|without)\s+(?:legitimate\s+|official\s+|proper\s+|verified\s+)?(?:contact|company)\s+(?:information|info|details|email|address)"),
+     {"free_email_company", "domain_mismatch", "messaging_only"}, False),
+    ("fee or payment", _C(r"\b(?:high\s+fees?|upfront\s+(?:payment|fees?)|asks?\s+(?:you\s+)?(?:to\s+)?pay|payment\s+request|(?:registration|training|joining|security)\s+(?:fee|deposit)|pay(?:ing)?\s+(?:a|any|the)\s+fee)"),
+     {"fee_request", "pay_for_equipment", "payment_channel", "task_scam"}, False),
+    ("personal documents", _C(r"\b(?:aadhaa?r|pan\s+card|bank\s+(?:details|account)|personal\s+documents|otp)\b"),
+     {"sensitive_documents"}, True),
+    ("accusation", _C(r"\b(?:illegal|criminal|money\s+laundering|blacklisted|known\s+scam(?:mer)?s?|reported\s+(?:many|multiple|several)\s+times)\b"),
+     set(), False),
+    ("suspicious link", _C(r"\b(?:shortened|suspicious|disguised)\s+(?:link|url)s?\b"), {"short_link", "domain_mismatch"}, False),
+]
+
+
+def unsupported_concepts(answer: str, flags: list[Flag], text: str) -> list[str]:
+    """Concerns the answer raises that no detected flag supports."""
+    fired = {f.rule for f in flags}
+    bad = []
+    for name, pattern, rules_ok, text_ok in CONCEPTS:
+        m = pattern.search(answer)
+        if not m or fired & rules_ok:
+            continue
+        if text_ok and pattern.search(text):
+            continue
+        bad.append(name)
+    return bad
+
+
+def check_answer(answer: str, text: str, flags: list[Flag], score: int) -> list[str]:
+    """All grounding problems in an LLM answer: invented facts, then unsupported concerns."""
+    src = text + " " + " ".join(f.quote for f in flags) + f" {score} 100"
+    problems = [f"invented fact: {x}" for x in ungrounded_facts(answer, src)]
+    problems += [f"unsupported concern: {x}" for x in unsupported_concepts(answer, flags, text)]
+    return problems
 
 
 def template_explanation(verdict: str, score: int, flags: list[Flag]) -> dict:
@@ -152,9 +207,8 @@ def explain(text: str, verdict: str, score: int, flags: list[Flag], llm=None) ->
         steps = [str(s).strip() for s in data.get("next_steps", []) if str(s).strip()][:4]
         if not summary or not steps:
             return fallback
-        grounding_source = text + " " + " ".join(f.quote for f in flags) + f" {score} 100"
-        if ungrounded_facts(summary + " " + " ".join(steps), grounding_source):
-            return {**fallback, "source": "template (LLM output rejected: ungrounded facts)"}
+        if check_answer(summary + " " + " ".join(steps), text, flags, score):
+            return {**fallback, "source": "template (LLM output rejected by the grounding check)"}
         if verdict != "Likely genuine" and REPORT_STEP not in steps and len(steps) < 4:
             steps.append(REPORT_STEP)
         return {"summary": summary, "next_steps": steps, "source": f"ollama:{OLLAMA_MODEL}"}

@@ -21,7 +21,7 @@ from pathlib import Path
 from common import REPORTS, ROOT, load_split
 from llm_backends import make_backend
 from veritas.analyzer import Analyzer
-from veritas.explain import SYSTEM, build_prompt, ungrounded_facts
+from veritas.explain import SYSTEM, build_prompt, check_answer
 from veritas.rules import run_rules
 
 
@@ -52,8 +52,7 @@ def main():
         try:
             data = json.loads(raw)
             answer = str(data["summary"]) + " " + " ".join(map(str, data.get("next_steps", [])))
-            src = res["text"] + " " + " ".join(f.quote for f in flags) + f" {res['score']} 100"
-            bad = ungrounded_facts(answer, src)
+            bad = check_answer(answer, res["text"], flags, res["score"])
             status = "rejected" if bad else "accepted"
             invented.update(bad)
         except Exception:  # noqa: BLE001
@@ -74,12 +73,13 @@ def main():
               "to the user. *Rejected* or *unparseable*: the user sees the deterministic template instead, so no "
               "invented fact reaches the screen either way.", ""]
     if invented:
-        lines += ["Facts the model invented (caught by the check): " +
+        lines += ["Problems caught by the check: " +
                   ", ".join(f"`{k}` ×{v}" for k, v in invented.most_common(12)), ""]
     lines += ["## Answers", "", "| Offer | Verdict | Outcome | Summary written by the model |", "|---|---|---|---|"]
     for r in rows:
         summ = " ".join(str(r["summary"]).split()).replace("|", "/")[:260]
-        lines.append(f"| {r['offer']} | {r['verdict']} ({r['score']}) | {r['status']} | {summ} |")
+        why = ("; ".join(r["invented"]) if r["invented"] else "").replace("|", "/")
+        lines.append(f"| {r['offer']} | {r['verdict']} ({r['score']}) | {r['status']}{' (' + why + ')' if why else ''} | {summ} |")
     Path(a.out).write_text("\n".join(lines) + "\n")
     print("\n".join(lines[:12]))
 

@@ -36,14 +36,17 @@ class OllamaBackend:
 
 
 class TransformersBackend:
-    def __init__(self, model: str, adapter: str | None = None):
+    def __init__(self, model: str, adapter: str | None = None, dtype: str = "auto"):
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         torch.set_num_threads(max(1, os.cpu_count() or 1))
         self.torch = torch
         self.tok = AutoTokenizer.from_pretrained(adapter or model)
-        self.model = AutoModelForCausalLM.from_pretrained(model, torch_dtype=torch.float32)
+        # "auto": bfloat16 for models above ~1B parameters (halves memory on small machines), else float32
+        if dtype == "auto":
+            dtype = "bfloat16" if any(x in model.lower() for x in ("1.5b", "3b", "7b", "8b")) else "float32"
+        self.model = AutoModelForCausalLM.from_pretrained(model, dtype=getattr(torch, dtype), low_cpu_mem_usage=True)
         if adapter:
             from peft import PeftModel
             self.model = PeftModel.from_pretrained(self.model, adapter)
@@ -71,9 +74,9 @@ class TransformersBackend:
         return reply
 
 
-def make_backend(kind: str, model: str, adapter: str | None = None):
+def make_backend(kind: str, model: str, adapter: str | None = None, dtype: str = "auto"):
     if kind == "ollama":
         return OllamaBackend(model)
     if kind == "transformers":
-        return TransformersBackend(model, adapter)
+        return TransformersBackend(model, adapter, dtype)
     raise ValueError(f"unknown backend {kind}")

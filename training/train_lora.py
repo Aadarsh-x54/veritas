@@ -49,7 +49,7 @@ def main():
     ap.add_argument("--epochs", type=float, default=2)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--rank", type=int, default=16)
-    ap.add_argument("--max-len", type=int, default=1536)
+    ap.add_argument("--max-len", type=int, default=1024)
     ap.add_argument("--grad-accum", type=int, default=8)
     ap.add_argument("--load-4bit", action="store_true")
     ap.add_argument("--merge", action="store_true")
@@ -77,8 +77,12 @@ def main():
         from transformers import BitsAndBytesConfig
         kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.bfloat16)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=torch.bfloat16 if device == "cuda" else torch.float32,
+    model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.bfloat16 if device == "cuda" else torch.float32,
                                                  **kwargs)
+    # gradient checkpointing keeps activation memory small enough for an 8 GB machine
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    model.enable_input_require_grads()
+    model.config.use_cache = False
     model = get_peft_model(model, LoraConfig(r=a.rank, lora_alpha=2 * a.rank, lora_dropout=0.05, task_type="CAUSAL_LM",
                                              target_modules=["q_proj", "k_proj", "v_proj", "o_proj"]))
     model.print_trainable_parameters()

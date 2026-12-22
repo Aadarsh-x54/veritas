@@ -75,7 +75,7 @@
         <p>The weights are learned on held-out data, with one constraint: a rule can only ever <em>raise</em> the score. Scores below <strong id="t-susp">&hellip;</strong> read as <em>Likely genuine</em>; from there to <strong id="t-scam">&hellip;</strong> as <em>Suspicious</em>; above that as <em>Likely scam</em>. The lower threshold is set so that at least nine in ten scams in the validation data are caught.</p>
 
         <h2 id="explanation">The explanation</h2>
-        <p>A language model running on the same machine (Llama 3.1 8B or Qwen 2.5 7B through Ollama) writes the short explanation. It is shown only the verdict, the flagged lines and the offer itself. Its answer is then checked: if it mentions any number, link, email or handle that is not in the offer, the answer is thrown away and a plain template built from the flags is used instead.</p>
+        <p>A language model running on the same machine (Llama 3.1 8B or Qwen 2.5 7B through Ollama) writes the short explanation. It is shown only the verdict, the flagged lines and the offer itself. Its answer is then checked twice. If it mentions any number, link, email or handle that is not in the offer, it is thrown away. If it gives a reason that none of the rules found, such as &ldquo;the location does not match&rdquo; when nothing was flagged about it, it is thrown away too. In either case, a plain explanation built from the flags is shown instead.</p>
 
         <h2 id="accuracy">Accuracy</h2>
         <p>Measured on held-out data that was never used for training or tuning, at the <em>Suspicious</em> threshold:</p>
