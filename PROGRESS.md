@@ -19,29 +19,30 @@ session (or a new person) can pick up from here.
 | Tests | 51 pytest tests, all passing | `tests/` |
 | Packaging | Makefile, Dockerfile, docker-compose (app + Ollama), README with demo script | repo root |
 
-## Paused here (2026-12-20, 11:10 IST)
+## Status (2026-12-22, 15:30 IST)
 
-Stopped on request. **Nothing below has produced output yet**:
+### Done since the first pause
+- **Hardening:** obfuscation-resistant rules, scam-aware negation, Hinglish phrasings, urgency false alarms
+  cut from 5.8% to 0.4% on genuine postings, API rate limit and security headers, upload guards, frontend
+  timeouts and screenshot paste. 91 pytest tests, a browser e2e + accessibility audit (`make e2e`), and CI.
+- **DistilRoBERTa fine-tune:** trained (2 epochs on CPU). It **lost** to the TF-IDF baseline on validation
+  (average precision 0.865 vs 0.963), so the baseline stays the default. See `reports/model_comparison.md`.
+  Weights are in `model/transformer/` locally but git-ignored (317 MB).
+- **Real-LLM explainer checks:** Qwen2.5 1.5B and 0.5B run through the explainer. This exposed invented
+  *reasons*, so a concept-level grounding check was added. Reports: `reports/explainer_check_*.md`.
+- **Metrics refreshed:** test precision 0.905 and recall 0.958 overall (`reports/metrics.md`).
 
-1. **DistilRoBERTa fine-tune.** It had reached step 20 of 652 when stopped, and no model was saved. The shipped app
-   uses the TF-IDF baseline, so all current metrics are the baseline's.
-2. **Explainer check with a real LLM** (Qwen2.5 1.5B / 0.5B through transformers, standing in for Ollama).
-3. **LoRA training** of Qwen2.5-0.5B on the 400 explanation examples.
-4. **LLM-written external test set** (120 offers), scored as its own slice by `training/evaluate.py`.
+### Not finished
+1. **LoRA explainer.** The dataset is ready (400 examples, `data/explanations/train.jsonl`). Training was stopped
+   at step ~25 of 50 (1 epoch, about 55 s a step on a 2-core CPU). Resume:
+   `cd training && python train_lora.py --epochs 1`, then
+   `python check_explainer_llm.py --backend transformers --model Qwen/Qwen2.5-0.5B-Instruct --adapter ../model/explainer-lora --n 10 --out ../reports/explainer_check_qwen0.5b_lora.md`
+2. **LLM-written external test set** (not started):
+   `python training/generate_synthetic_ollama.py --backend transformers --model Qwen/Qwen2.5-1.5B-Instruct --n 120`,
+   then `cd training && python evaluate.py`. It needs about 40 min on CPU, and Qwen 1.5B runs in bfloat16 to fit in 8 GB.
+3. Docker build, real Ollama run, and real-world labelled offers (see "Still open").
 
-New, untested-at-scale code added for these steps: `training/llm_backends.py` (Ollama or transformers),
-`training/check_explainer_llm.py`, and a `--backend transformers` option in `training/generate_synthetic_ollama.py`.
-All of them pass syntax checks, but none has been run to completion yet.
-
-**To resume everything in one go** (about 2.5 h on a 2-core CPU; it commits and pushes after each stage):
-
-```bash
-make setup-train && make data      # restores data/processed (git-ignored)
-bash training/run_remaining.sh
-```
-
-Needs `huggingface.co` and `*.hf.co` reachable for the model weights. Tell the next session:
-"Continue Veritas from PROGRESS.md".
+Tell the next session: "Continue Veritas from PROGRESS.md".
 
 ## How to resume
 
@@ -49,8 +50,8 @@ Needs `huggingface.co` and `*.hf.co` reachable for the model weights. Tell the n
 make setup-train                 # Python deps
 make data                        # downloads EMSCAD, rebuilds data/processed (git-ignored)
 make train-baseline blend eval   # baseline model + metrics (minutes)
-make train-transformer           # fine-tune (needs huggingface.co and *.hf.co reachable)
-make blend eval                  # refit blend for the transformer, refresh reports/metrics.md
+make train-transformer           # optional fine-tune (needs huggingface.co and *.hf.co); lost to baseline so far
+make blend eval                  # refit blend (baseline by default), refresh reports/metrics.md
 cd training && python check_explainer_llm.py --backend ollama --model qwen2.5:7b-instruct
 make lora                        # optional explainer fine-tune
 make test                        # must stay green
