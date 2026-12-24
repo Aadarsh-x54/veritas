@@ -155,48 +155,91 @@
       },
       "roc_auc_final": 1.0
     },
-    "LLM-written offers (external, never trained on)": {
+    "LLM-written offers, held-out half (external, never trained on or studied)": {
       "classifier_only_p>=0.5": {
-        "precision": 0.694,
-        "recall": 0.417,
-        "f1": 0.521,
-        "tp": 25,
-        "fp": 11,
-        "fn": 35,
-        "tn": 49,
-        "n": 120
+        "precision": 0.684,
+        "recall": 0.433,
+        "f1": 0.531,
+        "tp": 13,
+        "fp": 6,
+        "fn": 17,
+        "tn": 24,
+        "n": 60
       },
       "final_score>=20_(Suspicious_or_worse)": {
-        "precision": 0.641,
-        "recall": 0.683,
-        "f1": 0.661,
-        "tp": 41,
-        "fp": 23,
-        "fn": 19,
-        "tn": 37,
-        "n": 120
+        "precision": 0.581,
+        "recall": 0.6,
+        "f1": 0.59,
+        "tp": 18,
+        "fp": 13,
+        "fn": 12,
+        "tn": 17,
+        "n": 60
       },
       "final_score>=70_(Likely_scam)": {
         "precision": 1.0,
-        "recall": 0.367,
-        "f1": 0.537,
-        "tp": 22,
+        "recall": 0.3,
+        "f1": 0.462,
+        "tp": 9,
         "fp": 0,
-        "fn": 38,
-        "tn": 60,
-        "n": 120
+        "fn": 21,
+        "tn": 30,
+        "n": 60
       },
       "rules_only_any_high_severity": {
         "precision": 1.0,
-        "recall": 0.333,
-        "f1": 0.5,
-        "tp": 20,
+        "recall": 0.3,
+        "f1": 0.462,
+        "tp": 9,
         "fp": 0,
-        "fn": 40,
-        "tn": 60,
-        "n": 120
+        "fn": 21,
+        "tn": 30,
+        "n": 60
       },
-      "roc_auc_final": 0.743
+      "roc_auc_final": 0.686
+    },
+    "LLM-written offers, dev half (studied to fix rules; not a fair test)": {
+      "classifier_only_p>=0.5": {
+        "precision": 0.706,
+        "recall": 0.4,
+        "f1": 0.511,
+        "tp": 12,
+        "fp": 5,
+        "fn": 18,
+        "tn": 25,
+        "n": 60
+      },
+      "final_score>=20_(Suspicious_or_worse)": {
+        "precision": 0.722,
+        "recall": 0.867,
+        "f1": 0.788,
+        "tp": 26,
+        "fp": 10,
+        "fn": 4,
+        "tn": 20,
+        "n": 60
+      },
+      "final_score>=70_(Likely_scam)": {
+        "precision": 1.0,
+        "recall": 0.433,
+        "f1": 0.605,
+        "tp": 13,
+        "fp": 0,
+        "fn": 17,
+        "tn": 30,
+        "n": 60
+      },
+      "rules_only_any_high_severity": {
+        "precision": 1.0,
+        "recall": 0.367,
+        "f1": 0.537,
+        "tp": 11,
+        "fp": 0,
+        "fn": 19,
+        "tn": 30,
+        "n": 60
+      },
+      "roc_auc_final": 0.824
     }
   },
   "rule_hit_rates_all": {

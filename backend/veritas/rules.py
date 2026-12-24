@@ -284,13 +284,15 @@ MSG_RE = re.compile(
     r"|\b(?:telegram|whatsapp)\s+(?:only|group|channel|id|handle|me)\b"
     r"|\bonly\s+(?:on\s+|via\s+)?(?:telegram|whatsapp)\b"
     r"|\b(?:telegram|whatsapp)\s+(?:pe|par)\s+(?:contact|message|msg|baat)\b"
+    r"|\b(?:discussions?|communications?|conversations?|talks?|correspondence|process)\b[^.\n]{0,30}\b(?:through|via|on|over)\s+(?:telegram|whatsapp)\b"
     r"|\b(?:telegram|whatsapp)\s+(?:karo|karein|karen|kare)\b",
     re.I,
 )
 
 NO_INTERVIEW_RE = re.compile(
     r"\bno\s+(?:interview|interviews|test|written\s+test|technical\s+round|selection\s+process)\b"
-    r"|\bwithout\s+(?:any\s+)?(?:an\s+)?(?:interview|test)\b"
+    r"|\bwithout\s+(?:needing\s+to\s+(?:go\s+through|attend)\s+|having\s+to\s+(?:go\s+through|attend)\s+)?(?:any\s+)?(?:an\s+)?(?:further\s+|more\s+|formal\s+)?(?:interviews?|tests?)\b"
+    r"|\bdirect\s+hire\s+without\b|\b(?:skip|skipping|waive|waived)\s+(?:the\s+)?(?:interview|selection)\s*(?:process|round)?\b"
     r"|\bdirect\s+(?:joining|selection|offer|appointment)\b"
     r"|\b(?:selected|shortlisted)\s+(?:directly|without)\b"
     r"|\binterview\s+(?:is\s+)?not\s+(?:required|needed)\b"

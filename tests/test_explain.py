@@ -87,3 +87,10 @@ def test_tolerant_json_parsing():
     import pytest
     with pytest.raises(ValueError):
         parse_llm_json("not json at all")
+
+
+def test_claims_of_absence_are_rejected():
+    from veritas.explain import check_answer
+    text = "Pay a refundable registration fee of Rs 2,499 to confirm."
+    bad = "The offer includes a registration fee of Rs 2,499 which is not mentioned in the offer text."
+    assert check_answer(bad, text, run_rules(text), 100)

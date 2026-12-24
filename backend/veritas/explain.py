@@ -112,6 +112,10 @@ CONCEPTS = [
      {"sensitive_documents"}, True),
     ("accusation", _C(r"\b(?:illegal|criminal|money\s+laundering|blacklisted|known\s+scam(?:mer)?s?|reported\s+(?:many|multiple|several)\s+times)\b"),
      set(), False),
+    # claims about what the offer does NOT say are easy for a small model to get wrong, and the
+    # check cannot verify them; send them to the template
+    ("claim of absence", _C(r"\b(?:not|isn't|is\s+not|never)\s+(?:mentioned|stated|included|specified|listed)\s+in\s+the\s+(?:offer|message|text|letter)\b"),
+     set(), False),
     ("suspicious link", _C(r"\b(?:shortened|suspicious|disguised)\s+(?:link|url)s?\b"), {"short_link", "domain_mismatch"}, False),
 ]
 

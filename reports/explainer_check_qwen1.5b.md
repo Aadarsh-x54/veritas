@@ -1,6 +1,6 @@
 # Explainer check: transformers:Qwen/Qwen2.5-1.5B-Instruct
 
-20 offers (10 samples + 10 held-out synthetic test offers), greedy decoding, 9.4 s per offer on this machine.
+20 offers (10 samples + 10 held-out synthetic test offers), greedy decoding, 8.9 s per offer on this machine.
 
 | Outcome | Count | Share |
 |---|---|---|

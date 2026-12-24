@@ -164,3 +164,17 @@ def test_everyday_phrases_do_not_fire(text, rule):
 ])
 def test_pressure_still_fires(text):
     assert "urgency" in rules(text)
+
+
+@pytest.mark.parametrize("text,rule", [
+    ("We kindly request that you accept the offer without any further interviews.", "no_interview"),
+    ("We're thrilled to offer you a direct hire without needing to go through any further interviews.", "no_interview"),
+    ("We've decided to continue our discussions through Telegram or WhatsApp.", "messaging_only"),
+])
+def test_phrasings_found_in_llm_dev_set(text, rule):
+    assert rule in rules(text)
+
+
+def test_interview_process_is_not_flagged():
+    assert "no_interview" not in rules("The process has an aptitude test followed by two interviews.")
+    assert "messaging_only" not in rules("We will share the schedule on WhatsApp; the official invite comes by email.")

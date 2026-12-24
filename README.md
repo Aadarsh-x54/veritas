@@ -38,7 +38,7 @@ Install Tesseract for screenshot OCR: `sudo apt install tesseract-ocr` / `brew i
 make setup-train
 make train              # download data -> splits -> baseline -> blend -> evaluation
 make train-transformer  # optional: fine-tune distilroberta-base, then `make blend eval`
-make test               # 91 tests: rules, edge cases, API safety, OCR, model loading, grounding
+make test               # 99 tests: rules, edge cases, API safety, OCR, model loading, grounding
 make e2e                # browser end-to-end + accessibility audit (needs `make run` and Chrome)
 ```
 
@@ -99,9 +99,17 @@ A local model (default `qwen2.5:7b-instruct`, or `llama3.1:8b`) receives only th
 1. **Facts:** any number, email, URL, UPI ID or @handle not present in the offer rejects the answer (the 1930 helpline and cybercrime.gov.in are allowed).
 2. **Reasons:** any concern it raises (mismatched details, pay level, no interview, urgency, chat-only contact, fees, documents, accusations such as "illegal") must match a flag that actually fired.
 
-On rejection, or when Ollama is offline, a deterministic template builds the explanation from the flags. `training/check_explainer_llm.py` runs real models through this path and reports what the check caught: see `reports/explainer_check_*.md`. The concept check was added after the first run showed a model inventing reasons ("discrepancies in location", "low salary") that contained no invented numbers and so passed the fact check.
+On rejection, or when Ollama is offline, a deterministic template builds the explanation from the flags. `training/check_explainer_llm.py` runs real models through this path and reports what the check caught (`reports/explainer_check_*.md`). On the 10 samples plus 10 held-out offers:
 
-**LoRA (optional):** `make lora` builds 400 grounded examples (`training/make_explanation_dataset.py`; each target passes the same grounding check) and trains a LoRA adapter (`training/train_lora.py`, default `Qwen2.5-0.5B-Instruct`, `--model Qwen/Qwen2.5-7B-Instruct --load-4bit` on a GPU). Export instructions for Ollama are in the script header and in `training/Modelfile`.
+| Explainer | Accepted | Rejected by the check | Unparseable | Character of the answers |
+|---|---|---|---|---|
+| Qwen2.5-0.5B | 20 | 0 | 0 | short and generic; once claimed a fee was "not mentioned" when it was (now rejected) |
+| Qwen2.5-0.5B + LoRA | 17 | 2 | 1 | quotes the exact evidence line; sometimes garbles phone numbers (caught) |
+| Qwen2.5-1.5B | 19 | 1 | 0 | readable, names the flags; once claimed "illegal activities" (caught) |
+
+The concept check exists because the first run showed models inventing *reasons* ("discrepancies in location", "low salary") with no invented numbers, which passed the fact check. Rejected answers never reach the user; they get the template. The production default remains a 7B model through Ollama, which has not been measured here.
+
+**LoRA (trained):** `make lora` builds 400 grounded examples (`training/make_explanation_dataset.py`; each target passes the same two-part check) and trains a LoRA adapter (`training/train_lora.py`, default `Qwen2.5-0.5B-Instruct`; `--model Qwen/Qwen2.5-7B-Instruct --load-4bit` on a GPU). The adapter trained here (1 epoch, about 50 minutes on 2 CPU cores, loss 2.83 → 0.10) is in `model/explainer-lora/`. It makes the small model quote its evidence, but it is not better overall than the untuned 1.5B (table above). Export instructions for Ollama are in the script header and in `training/Modelfile`.
 
 ### 5. OCR (`backend/veritas/ocr.py`)
 
@@ -118,6 +126,14 @@ Held-out test set, final score at the *Suspicious* threshold (full report: [`rep
 | All test data | 0.905 | **0.958** | 0.930 | 0.994 | 3,059 |
 | EMSCAD public postings | 0.790 | **0.883** | 0.834 | 0.989 | 2,604 |
 | Synthetic India offers, unseen templates | 0.974 | **1.000** | 0.987 | 1.000 | 455 |
+| **Offers written by an AI model, new style (external)** | **0.581** | **0.600** | **0.590** | **0.686** | **60** |
+
+> **The last row is the number to quote.** The first three slices come from the same sources as the training
+> data. The external slice is 60 offers written by a different generator (Qwen2.5-1.5B, from short briefs),
+> held out and never studied. On text in an unfamiliar style, Veritas currently catches about 3 in 5 scams.
+> The rules still fire with perfect precision when a scam asks for money, a UPI payment or documents, but
+> generic-sounding scams with no concrete ask, and polished genuine emails full of placeholders, are where it
+> struggles. Real, labelled Indian offers are the most valuable next step.
 
 Confusion matrix (all test data):
 
@@ -166,7 +182,7 @@ Environment variables: `VERITAS_LLM`, `OLLAMA_HOST`, `VERITAS_USE_LLM=0` (templa
 - **API:** per-client rate limit (`VERITAS_RATE_LIMIT`, default 30 checks a minute), security headers including a strict CSP, generic 500 errors, validation errors that never echo the submitted text, request size limits.
 - **Uploads:** content-based type detection, a 40-megapixel cap against decompression bombs, OCR timeouts, password-protected PDF handling, OCR run off the event loop.
 - **Frontend:** request timeout, paste a screenshot straight into the text box, long-text warning, Copy result, a no-JavaScript message, sample titles that do not give the answer away.
-- **Testing:** 91 pytest tests plus a browser end-to-end run (`make e2e`) with an axe-core WCAG audit of every page at three screen widths, a keyboard check and a real PDF upload. GitHub Actions runs both on every push.
+- **Testing:** 99 pytest tests plus a browser end-to-end run (`make e2e`) with an axe-core WCAG audit of every page at three screen widths, a keyboard check and a real PDF upload. GitHub Actions runs both on every push.
 - **Container:** runs as a non-root user.
 
 ---

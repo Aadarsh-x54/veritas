@@ -11,7 +11,8 @@ The **operating point** is the final blended score at or above **20** (verdict *
 | All test data | 0.905 | **0.958** | 0.930 | 0.994 | 3,059 |
 | EMSCAD test (public postings) | 0.790 | **0.883** | 0.834 | 0.989 | 2,604 |
 | Synthetic India held-out (unseen templates) | 0.974 | **1.000** | 0.987 | 1.000 | 455 |
-| LLM-written offers (external, never trained on) | 0.641 | **0.683** | 0.661 | 0.743 | 120 |
+| LLM-written offers, held-out half (external, never trained on or studied) | 0.581 | **0.600** | 0.590 | 0.686 | 60 |
+| LLM-written offers, dev half (studied to fix rules; not a fair test) | 0.722 | **0.867** | 0.788 | 0.824 | 60 |
 
 ## Confusion matrix (operating point, all test data)
 
@@ -38,10 +39,14 @@ The **operating point** is the final blended score at or above **20** (verdict *
 | Synthetic India held-out (unseen templates) | `final_score>=20_(Suspicious_or_worse)` | 0.974 | 1.000 | 0.987 | 228 | 6 | 0 | 221 |
 | Synthetic India held-out (unseen templates) | `final_score>=70_(Likely_scam)` | 1.000 | 0.961 | 0.980 | 219 | 0 | 9 | 227 |
 | Synthetic India held-out (unseen templates) | `rules_only_any_high_severity` | 0.984 | 0.811 | 0.889 | 185 | 3 | 43 | 224 |
-| LLM-written offers (external, never trained on) | `classifier_only_p>=0.5` | 0.694 | 0.417 | 0.521 | 25 | 11 | 35 | 49 |
-| LLM-written offers (external, never trained on) | `final_score>=20_(Suspicious_or_worse)` | 0.641 | 0.683 | 0.661 | 41 | 23 | 19 | 37 |
-| LLM-written offers (external, never trained on) | `final_score>=70_(Likely_scam)` | 1.000 | 0.367 | 0.537 | 22 | 0 | 38 | 60 |
-| LLM-written offers (external, never trained on) | `rules_only_any_high_severity` | 1.000 | 0.333 | 0.500 | 20 | 0 | 40 | 60 |
+| LLM-written offers, held-out half (external, never trained on or studied) | `classifier_only_p>=0.5` | 0.684 | 0.433 | 0.531 | 13 | 6 | 17 | 24 |
+| LLM-written offers, held-out half (external, never trained on or studied) | `final_score>=20_(Suspicious_or_worse)` | 0.581 | 0.600 | 0.590 | 18 | 13 | 12 | 17 |
+| LLM-written offers, held-out half (external, never trained on or studied) | `final_score>=70_(Likely_scam)` | 1.000 | 0.300 | 0.462 | 9 | 0 | 21 | 30 |
+| LLM-written offers, held-out half (external, never trained on or studied) | `rules_only_any_high_severity` | 1.000 | 0.300 | 0.462 | 9 | 0 | 21 | 30 |
+| LLM-written offers, dev half (studied to fix rules; not a fair test) | `classifier_only_p>=0.5` | 0.706 | 0.400 | 0.511 | 12 | 5 | 18 | 25 |
+| LLM-written offers, dev half (studied to fix rules; not a fair test) | `final_score>=20_(Suspicious_or_worse)` | 0.722 | 0.867 | 0.788 | 26 | 10 | 4 | 20 |
+| LLM-written offers, dev half (studied to fix rules; not a fair test) | `final_score>=70_(Likely_scam)` | 1.000 | 0.433 | 0.605 | 13 | 0 | 17 | 30 |
+| LLM-written offers, dev half (studied to fix rules; not a fair test) | `rules_only_any_high_severity` | 1.000 | 0.367 | 0.537 | 11 | 0 | 19 | 30 |
 
 ## Rule hit rates on the synthetic India held-out set
 
@@ -85,5 +90,5 @@ thresholds: suspicious >= 20, scam >= 70
 * The synthetic held-out set uses phrasing skeletons that were never seen in training, but it was made by the same generator, so it is easier than real-world messages. Treat it as a sanity check for India-specific patterns, not as a field accuracy figure.
 * EMSCAD postings are mostly US job ads from 2012-2014; its scams rarely look like Indian WhatsApp or Telegram scams. Its numbers show how the model handles long-form postings.
 * After the first evaluation round, a held-out genuine interview-invite skeleton was flagged by the baseline, which exposed too few short genuine emails in the generator. Four short-email genuine skeletons and two short scam hooks were added and the data was re-split. The test set was therefore looked at once during development.
-* The *LLM-written offers* slice (when present) was produced by a local language model from short briefs (`training/generate_synthetic_ollama.py`), with labels fixed by the brief. It never enters training or tuning, and it comes from a different generator, so it is the best available check of generalisation, though a small model does not always follow its brief.
+* **The LLM-written offers are the most honest number here.** 120 offers were written by Qwen2.5-1.5B from short briefs (`training/generate_synthetic_ollama.py`), labels fixed by the brief, and split 60/60. The *dev* half was studied once to find rule gaps (two phrasings were added); the *held-out* half was never looked at and is the external figure to quote. The style differs from the training data (placeholders such as [Company Name], emoji, generic corporate tone), and the 1.5B model does not always follow its brief: in the dev half about 4 of 30 'scam' messages contain no scam signal at all, so recall there is understated somewhat.
 * No real Indian scam messages with verified labels were available. Collecting and labelling a few hundred (e.g. from cybercrime.gov.in reports) is the most valuable next step.

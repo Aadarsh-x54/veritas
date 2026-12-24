@@ -19,7 +19,7 @@ session (or a new person) can pick up from here.
 | Tests | 51 pytest tests, all passing | `tests/` |
 | Packaging | Makefile, Dockerfile, docker-compose (app + Ollama), README with demo script | repo root |
 
-## Status (2026-12-22, 15:30 IST)
+## Status (2026-12-24)
 
 ### Done since the first pause
 - **Hardening:** obfuscation-resistant rules, scam-aware negation, Hinglish phrasings, urgency false alarms
@@ -32,15 +32,18 @@ session (or a new person) can pick up from here.
   *reasons*, so a concept-level grounding check was added. Reports: `reports/explainer_check_*.md`.
 - **Metrics refreshed:** test precision 0.905 and recall 0.958 overall (`reports/metrics.md`).
 
-### Not finished
-1. **LoRA explainer.** The dataset is ready (400 examples, `data/explanations/train.jsonl`). Training was stopped
-   at step ~25 of 50 (1 epoch, about 55 s a step on a 2-core CPU). Resume:
-   `cd training && python train_lora.py --epochs 1`, then
-   `python check_explainer_llm.py --backend transformers --model Qwen/Qwen2.5-0.5B-Instruct --adapter ../model/explainer-lora --n 10 --out ../reports/explainer_check_qwen0.5b_lora.md`
-2. **LLM-written external test set** (not started):
-   `python training/generate_synthetic_ollama.py --backend transformers --model Qwen/Qwen2.5-1.5B-Instruct --n 120`,
-   then `cd training && python evaluate.py`. It needs about 40 min on CPU, and Qwen 1.5B runs in bfloat16 to fit in 8 GB.
-3. Docker build, real Ollama run, and real-world labelled offers (see "Still open").
+### Finished on 2026-12-24
+1. **LoRA explainer** trained (1 epoch, 400 examples); adapter in `model/explainer-lora/`.
+2. **External test set**: 120 LLM-written offers, split 60 dev / 60 held-out. Held-out result: precision 0.581,
+   recall 0.600. That gap from the in-distribution 0.958 recall is now the headline limitation.
+3. The explainer checks were re-run after fixing three checker bugs that the LoRA run exposed. Results are in the README.
+
+### What would help most next
+1. **Real labelled offers** (consented user reports, cybercrime advisories) as a real-world test set and training data.
+2. Train on more varied text: add LLM-written offers from several models and briefs, and keep one generator held out.
+3. A transformer on a GPU with longer inputs (`--max-length 512 --max-genuine 0`); see `reports/model_comparison.md`.
+4. Measure the 7B explainer through Ollama with `training/check_explainer_llm.py --backend ollama`.
+5. Run the Docker build and deploy; Hindi/Hinglish beyond the current keyword coverage.
 
 Tell the next session: "Continue Veritas from PROGRESS.md".
 

@@ -84,19 +84,27 @@ def main():
     ext_path = MODEL.parent / "data/synthetic/synthetic_offers_llm.jsonl"
     if ext_path.exists():
         import pandas as pd
-        ext = pd.read_json(ext_path, lines=True)
-        ep = np.array(clf.predict_proba(ext.text.tolist()))
-        es = np.array([blend.score(pi, run_rules(t)) for pi, t in zip(ep, ext.text)])
-        ey = ext.label.values
-        gens = sorted(ext.generator.unique()) if "generator" in ext else ["unknown"]
-        results["slices"]["LLM-written offers (external, never trained on)"] = {
-            "classifier_only_p>=0.5": prf(ey, ep >= 0.5),
-            f"final_score>={blend.t_suspicious}_(Suspicious_or_worse)": prf(ey, es >= blend.t_suspicious),
-            f"final_score>={blend.t_scam}_(Likely_scam)": prf(ey, es >= blend.t_scam),
-            "rules_only_any_high_severity": prf(ey, np.array([any(f.severity == "high" for f in run_rules(t)) for t in ext.text])),
-            "roc_auc_final": round(float(roc_auc_score(ey, es)), 3),
-        }
-        results["external_generator"] = gens
+        ext_all = pd.read_json(ext_path, lines=True)
+        if "ext_split" not in ext_all:
+            ext_all["ext_split"] = "holdout"
+        names = {"holdout": "LLM-written offers, held-out half (external, never trained on or studied)",
+                 "dev": "LLM-written offers, dev half (studied to fix rules; not a fair test)"}
+        for part in ("holdout", "dev"):
+            ext = ext_all[ext_all.ext_split == part]
+            if ext.empty:
+                continue
+            ep = np.array(clf.predict_proba(ext.text.tolist()))
+            efl = [run_rules(t) for t in ext.text]
+            es = np.array([blend.score(pi, f) for pi, f in zip(ep, efl)])
+            ey = ext.label.values
+            results["slices"][names[part]] = {
+                "classifier_only_p>=0.5": prf(ey, ep >= 0.5),
+                f"final_score>={blend.t_suspicious}_(Suspicious_or_worse)": prf(ey, es >= blend.t_suspicious),
+                f"final_score>={blend.t_scam}_(Likely_scam)": prf(ey, es >= blend.t_scam),
+                "rules_only_any_high_severity": prf(ey, np.array([any(f.severity == "high" for f in fl) for fl in efl])),
+                "roc_auc_final": round(float(roc_auc_score(ey, es)), 3),
+            }
+        results["external_generator"] = sorted(ext_all.generator.unique()) if "generator" in ext_all else ["unknown"]
 
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "metrics.json").write_text(json.dumps(results, indent=2))
@@ -150,10 +158,13 @@ def main():
               "baseline, which exposed too few short genuine emails in the generator. Four short-email genuine "
               "skeletons and two short scam hooks were added and the data was re-split. The test set was therefore "
               "looked at once during development.",
-              "* The *LLM-written offers* slice (when present) was produced by a local language model from short "
-              "briefs (`training/generate_synthetic_ollama.py`), with labels fixed by the brief. It never enters "
-              "training or tuning, and it comes from a different generator, so it is the best available check of "
-              "generalisation, though a small model does not always follow its brief.",
+              "* **The LLM-written offers are the most honest number here.** 120 offers were written by Qwen2.5-1.5B "
+              "from short briefs (`training/generate_synthetic_ollama.py`), labels fixed by the brief, and split 60/60. "
+              "The *dev* half was studied once to find rule gaps (two phrasings were added); the *held-out* half was "
+              "never looked at and is the external figure to quote. The style differs from the training data "
+              "(placeholders such as [Company Name], emoji, generic corporate tone), and the 1.5B model does not "
+              "always follow its brief: in the dev half about 4 of 30 'scam' messages contain no scam signal at all, "
+              "so recall there is understated somewhat.",
               "* No real Indian scam messages with verified labels were available. Collecting and labelling a few "
               "hundred (e.g. from cybercrime.gov.in reports) is the most valuable next step.", ""]
     (REPORTS / "metrics.md").write_text("\n".join(lines))

@@ -207,9 +207,9 @@ def metrics():
     key = f"final_score>={t['suspicious']}_(Suspicious_or_worse)"
     labels = {"All test data": "All held-out data", "EMSCAD test (public postings)": "Public job postings (EMSCAD)",
               "Synthetic India held-out (unseen templates)": "Indian offers (synthetic, unseen templates)",
-              "LLM-written offers (external, never trained on)": "Indian offers written by an AI model (external test)"}
+              "LLM-written offers, held-out half (external, never trained on or studied)": "Offers written by an AI model, new style (external test)"}
     rows = [{"name": labels.get(k, k), **{x: v[key][x] for x in ("precision", "recall", "f1", "n")}}
-            for k, v in m["slices"].items()]
+            for k, v in m["slices"].items() if "dev half" not in k]
     clf = m["classifier"]
     label = ("fine-tuned DistilRoBERTa" if "distilroberta" in clf else
              "TF-IDF with logistic regression (baseline)" if clf == "tfidf-logreg" else clf)

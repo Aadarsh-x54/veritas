@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | EMSCAD, *Real or Fake Job Posting Prediction* (University of the Aegean, 2014; Kaggle release by shivamb) | 17,356 | 852 | CC0 1.0 | `raw/fake_job_postings.csv` (downloaded by `download_emscad.py`) |
 | Synthetic India-style offers, template generator | 2,000 | 1,000 | Same as this repo | `synthetic/synthetic_offers.jsonl` (`training/generate_synthetic.py`) |
-| Synthetic offers, local LLM via Ollama (optional) | 0 shipped | – | – | `synthetic/synthetic_offers_ollama.jsonl` (`training/generate_synthetic_ollama.py`) |
+| LLM-written offers (external test only, never trained on) | 120 | 60 | Same as this repo | `synthetic/synthetic_offers_llm.jsonl` (`training/generate_synthetic_ollama.py --backend transformers --model Qwen/Qwen2.5-1.5B-Instruct`) |
 | Explanation examples for LoRA | 400 | – | Same as this repo | `explanations/train.jsonl` (`training/make_explanation_dataset.py`) |
 
 **EMSCAD** holds 17,880 job ads published on the Workable ATS in 2012–2014, 866 of them labelled fraudulent by the platform's staff. For text classification, each posting is flattened into one document: title, location, company profile, description, requirements, benefits and salary range, each prefixed with its field name. 524 rows were exact duplicates after normalising text and were removed. No duplicate carried conflicting labels.
@@ -37,6 +37,15 @@ Built by `training/prepare_data.py` (seed 42) into `processed/{train,val,test}.j
 - No normalised text appears in more than one split. This is asserted in code.
 
 Test skeletons: `genuine_job_post#v0`, `genuine_short_email#v2`, `genuine_short_email#v3`, `scam_fake_offer_letter#v0`, `scam_fake_offer_letter#v1`, `scam_short_hook#v0`, `scam_task#v1`.
+
+## External test set (LLM-written)
+
+120 offers (60 scam, 60 genuine) written by Qwen2.5-1.5B-Instruct from 13 short briefs: 8 scam patterns and 5 genuine
+ones, sent as email, WhatsApp, Telegram, SMS or a formal letter. Labels are fixed by the brief. They are split 60/60
+(`ext_split`, seed 2026) into a *dev* half, studied once to find rule gaps, and a *held-out* half that was never
+looked at. Known issues: many messages keep template placeholders ("[Company Name]"), and the model does not
+always follow its brief (about 4 of 30 dev scams contain no scam signal), so recall on this set is somewhat
+understated.
 
 ## Limits and known biases
 

@@ -1,12 +1,12 @@
 # Explainer check: transformers:Qwen/Qwen2.5-0.5B-Instruct
 
-20 offers (10 samples + 10 held-out synthetic test offers), greedy decoding, 4.5 s per offer on this machine.
+20 offers (10 samples + 10 held-out synthetic test offers), greedy decoding, 4.7 s per offer on this machine.
 
 | Outcome | Count | Share |
 |---|---|---|
-| accepted | 19 | 95% |
+| accepted | 20 | 100% |
 | rejected | 0 | 0% |
-| unparseable | 1 | 5% |
+| unparseable | 0 | 0% |
 
 *Accepted*: every number, email, URL and handle in the answer appears in the offer, so it is shown to the user. *Rejected* or *unparseable*: the user sees the deterministic template instead, so no invented fact reaches the screen either way.
 
@@ -21,7 +21,7 @@
 | genuine_05_job_post | Likely genuine (3) | accepted | No significant red flags found. |
 | scam_01_registration_fee_email | Likely scam (100) | accepted | The offer includes a refundable registration fee of Rs 2,499 which is not mentioned in the offer text. |
 | scam_02_whatsapp_task | Likely scam (100) | accepted | The offer text contains misleading claims about earning money through paid 'tasks', which is not a valid job offer. |
-| scam_03_laptop_kit_whatsapp | Likely scam (100) | unparseable | {"summary":"The offer includes a refundable laptop security deposit which could be a significant financial burden for the candidate.","next_steps":["Request additional information about the refundable |
+| scam_03_laptop_kit_whatsapp | Likely scam (100) | accepted | The offer includes a refundable laptop security deposit which could be a significant financial burden for the candidate. |
 | scam_04_fake_offer_letter | Likely scam (99) | accepted | The offer includes a requirement to pay a fee, ask for bank, Aadhaar or PAN details upfront, and pressure to act immediately. |
 | scam_05_virtual_internship_certificate | Likely scam (100) | accepted | The offer contains high fees, unrealistic compensation, and pressure to act immediately. |
 | test:genuine_short_email#v2 | Likely genuine (11) | accepted | No significant red flags found. |
