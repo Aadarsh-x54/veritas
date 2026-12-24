@@ -78,7 +78,7 @@ def ungrounded_facts(output: str, source: str) -> list[str]:
     src = _norm(source)
     bad = []
     for m in FACT_RE.finditer(output):
-        tok = m.group(0).rstrip(".,;:)")
+        tok = m.group(0).strip("\"'\u201c\u201d\u2018\u2019()[]<>").rstrip(".,;:!?)\u201d\u2019\"'")
         if not tok or _norm(tok) in ALLOWED_FACTS:
             continue
         if re.fullmatch(r"\d", tok):  # single digits ("2 steps", "1 offer") are not facts
@@ -116,12 +116,22 @@ CONCEPTS = [
 ]
 
 
+_DENIAL = re.compile(r"\b(?:no|not|never|none|nothing|without|neither|nor|free\s+of|found\s+no|did\s+not\s+find)\b", re.I)
+
+
+def _denied(answer: str, start: int) -> bool:
+    window = answer[max(0, start - 45):start]
+    window = re.split(r"[.;!?]|\bbut\b|\bhowever\b", window)[-1]
+    return bool(_DENIAL.search(window))
+
+
 def unsupported_concepts(answer: str, flags: list[Flag], text: str) -> list[str]:
     """Concerns the answer raises that no detected flag supports."""
     fired = {f.rule for f in flags}
     bad = []
     for name, pattern, rules_ok, text_ok in CONCEPTS:
-        m = pattern.search(answer)
+        # a concern counts only where it is asserted, not denied ("we found no mismatched addresses")
+        m = next((m for m in pattern.finditer(answer) if not _denied(answer, m.start())), None)
         if not m or fired & rules_ok:
             continue
         if text_ok and pattern.search(text):
@@ -194,6 +204,26 @@ def _ollama(prompt: str) -> str:
         return json.loads(r.read())["response"]
 
 
+def parse_llm_json(raw: str) -> dict:
+    """Parse the model's JSON answer, tolerating common small-model slips: text around the object,
+    straight double quotes inside strings, trailing commas. Raises ValueError if nothing usable."""
+    raw = (raw or "").strip()
+    m = re.search(r"\{.*\}", raw, re.S)
+    body = m.group(0) if m else raw
+    try:
+        data = json.loads(body)
+    except json.JSONDecodeError:
+        sm = re.search(r'"summary"\s*:\s*"(.*?)"\s*,\s*"next_steps"', body, re.S)
+        st = re.search(r'"next_steps"\s*:\s*\[(.*)\]', body, re.S)
+        if not sm or not st:
+            raise ValueError("unparseable LLM answer")
+        steps = [x.strip() for x in re.findall(r'"((?:[^"\\]|\\.)*?)"\s*(?:,|$)', st.group(1).strip() + ",")]
+        data = {"summary": sm.group(1).replace('\\"', '"'), "next_steps": steps}
+    if not isinstance(data, dict) or not str(data.get("summary", "")).strip():
+        raise ValueError("LLM answer has no summary")
+    return data
+
+
 def explain(text: str, verdict: str, score: int, flags: list[Flag], llm=None) -> dict:
     """Return {"summary", "next_steps", "source"}; ``llm`` can be injected for tests."""
     fallback = template_explanation(verdict, score, flags)
@@ -202,7 +232,7 @@ def explain(text: str, verdict: str, score: int, flags: list[Flag], llm=None) ->
     call = llm or _ollama
     try:
         raw = call(build_prompt(text, verdict, score, flags))
-        data = json.loads(raw)
+        data = parse_llm_json(raw)
         summary = str(data["summary"]).strip()
         steps = [str(s).strip() for s in data.get("next_steps", []) if str(s).strip()][:4]
         if not summary or not steps:

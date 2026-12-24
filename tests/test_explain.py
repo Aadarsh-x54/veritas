@@ -62,3 +62,28 @@ def test_llm_answer_with_unsupported_reason_falls_back():
     text = "Please pay the registration fee of Rs 2,499 to hr22@ybl."
     exp = explain(text, "Likely scam", 97, run_rules(text), llm=fake)
     assert exp["source"].startswith("template")
+
+
+def test_denied_concerns_are_not_claims():
+    from veritas.explain import check_answer
+    text = "Following your interviews we are pleased to offer you the role. We never charge any fee."
+    ok = "This reads like a genuine offer. We found no requests for money and no mismatched email addresses."
+    assert check_answer(ok, text, run_rules(text), 0) == []
+    assert check_answer("There are discrepancies in the details.", text, run_rules(text), 0)
+
+
+def test_quoted_links_from_the_offer_are_grounded():
+    from veritas.explain import check_answer
+    text = "Pay the LMS access fee of Rs 1,499. Pay here: rzp.io/l/kestrel42"
+    answer = "It asks you to pay a fee (\u201cPay here: rzp.io/l/kestrel42\u201d)."
+    assert check_answer(answer, text, run_rules(text), 99) == []
+
+
+def test_tolerant_json_parsing():
+    from veritas.explain import parse_llm_json
+    raw = 'Here you go: {"summary": "It asks for a fee ("Pay Rs 999 now"). Do not pay.", "next_steps": ["Do not pay.", "Report it."]}'
+    data = parse_llm_json(raw)
+    assert data["summary"].startswith("It asks for a fee") and data["next_steps"] == ["Do not pay.", "Report it."]
+    import pytest
+    with pytest.raises(ValueError):
+        parse_llm_json("not json at all")

@@ -21,7 +21,7 @@ from pathlib import Path
 from common import REPORTS, ROOT, load_split
 from llm_backends import make_backend
 from veritas.analyzer import Analyzer
-from veritas.explain import SYSTEM, build_prompt, check_answer
+from veritas.explain import SYSTEM, build_prompt, check_answer, parse_llm_json
 from veritas.rules import run_rules
 
 
@@ -50,7 +50,7 @@ def main():
         raw = backend.generate(build_prompt(res["text"], res["verdict"], res["score"], flags), system=SYSTEM,
                                temperature=0.0, max_new_tokens=350, json_mode=True)
         try:
-            data = json.loads(raw)
+            data = parse_llm_json(raw)
             answer = str(data["summary"]) + " " + " ".join(map(str, data.get("next_steps", [])))
             bad = check_answer(answer, res["text"], flags, res["score"])
             status = "rejected" if bad else "accepted"

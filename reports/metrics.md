@@ -1,6 +1,6 @@
 # Veritas evaluation
 
-Generated 2026-12-22 by `training/evaluate.py`. Classifier: **tfidf-logreg**.
+Generated 2026-12-24 by `training/evaluate.py`. Classifier: **tfidf-logreg**.
 
 The **operating point** is the final blended score at or above **20** (verdict *Suspicious* or *Likely scam*). That threshold was chosen on the validation split for scam recall of at least 0.90 on every source slice; nothing in this report was used for training or tuning.
 
@@ -11,6 +11,7 @@ The **operating point** is the final blended score at or above **20** (verdict *
 | All test data | 0.905 | **0.958** | 0.930 | 0.994 | 3,059 |
 | EMSCAD test (public postings) | 0.790 | **0.883** | 0.834 | 0.989 | 2,604 |
 | Synthetic India held-out (unseen templates) | 0.974 | **1.000** | 0.987 | 1.000 | 455 |
+| LLM-written offers (external, never trained on) | 0.641 | **0.683** | 0.661 | 0.743 | 120 |
 
 ## Confusion matrix (operating point, all test data)
 
@@ -37,6 +38,10 @@ The **operating point** is the final blended score at or above **20** (verdict *
 | Synthetic India held-out (unseen templates) | `final_score>=20_(Suspicious_or_worse)` | 0.974 | 1.000 | 0.987 | 228 | 6 | 0 | 221 |
 | Synthetic India held-out (unseen templates) | `final_score>=70_(Likely_scam)` | 1.000 | 0.961 | 0.980 | 219 | 0 | 9 | 227 |
 | Synthetic India held-out (unseen templates) | `rules_only_any_high_severity` | 0.984 | 0.811 | 0.889 | 185 | 3 | 43 | 224 |
+| LLM-written offers (external, never trained on) | `classifier_only_p>=0.5` | 0.694 | 0.417 | 0.521 | 25 | 11 | 35 | 49 |
+| LLM-written offers (external, never trained on) | `final_score>=20_(Suspicious_or_worse)` | 0.641 | 0.683 | 0.661 | 41 | 23 | 19 | 37 |
+| LLM-written offers (external, never trained on) | `final_score>=70_(Likely_scam)` | 1.000 | 0.367 | 0.537 | 22 | 0 | 38 | 60 |
+| LLM-written offers (external, never trained on) | `rules_only_any_high_severity` | 1.000 | 0.333 | 0.500 | 20 | 0 | 40 | 60 |
 
 ## Rule hit rates on the synthetic India held-out set
 

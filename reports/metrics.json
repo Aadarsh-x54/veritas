@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-22",
+  "date": "2026-12-24",
   "classifier": "tfidf-logreg",
   "blend": {
     "a": 1.237,
@@ -154,6 +154,49 @@
         "n": 455
       },
       "roc_auc_final": 1.0
+    },
+    "LLM-written offers (external, never trained on)": {
+      "classifier_only_p>=0.5": {
+        "precision": 0.694,
+        "recall": 0.417,
+        "f1": 0.521,
+        "tp": 25,
+        "fp": 11,
+        "fn": 35,
+        "tn": 49,
+        "n": 120
+      },
+      "final_score>=20_(Suspicious_or_worse)": {
+        "precision": 0.641,
+        "recall": 0.683,
+        "f1": 0.661,
+        "tp": 41,
+        "fp": 23,
+        "fn": 19,
+        "tn": 37,
+        "n": 120
+      },
+      "final_score>=70_(Likely_scam)": {
+        "precision": 1.0,
+        "recall": 0.367,
+        "f1": 0.537,
+        "tp": 22,
+        "fp": 0,
+        "fn": 38,
+        "tn": 60,
+        "n": 120
+      },
+      "rules_only_any_high_severity": {
+        "precision": 1.0,
+        "recall": 0.333,
+        "f1": 0.5,
+        "tp": 20,
+        "fp": 0,
+        "fn": 40,
+        "tn": 60,
+        "n": 120
+      },
+      "roc_auc_final": 0.743
     }
   },
   "rule_hit_rates_all": {
@@ -255,5 +298,8 @@
       "scam_hit_rate": 0.0,
       "genuine_hit_rate": 0.0
     }
-  }
+  },
+  "external_generator": [
+    "transformers:Qwen/Qwen2.5-1.5B-Instruct"
+  ]
 }

@@ -2,7 +2,7 @@
 
 Each example is a chat triple: the explainer system prompt, the exact user prompt the backend
 sends (verdict + flags + offer), and a target JSON answer. Targets are written from the flags only,
-with several phrasings, and each one is checked with ``ungrounded_facts`` so the model is never
+with several phrasings, and each one must pass ``check_answer`` (facts and reasons) so the model is never
 trained on an invented fact.
 
 Usage: python training/make_explanation_dataset.py --n 400
@@ -16,7 +16,7 @@ import random
 from common import ROOT, load_split
 from veritas.analyzer import Analyzer
 from veritas.rules import run_rules
-from veritas.explain import NEXT_STEPS, REPORT_STEP, SYSTEM, build_prompt, ungrounded_facts
+from veritas.explain import NEXT_STEPS, REPORT_STEP, SYSTEM, build_prompt, check_answer
 
 OPENERS = {
     "Likely scam": ["This message has the hallmarks of a job scam.", "This offer is very likely a scam.",
@@ -71,8 +71,8 @@ def main():
             res = analyzer.analyze(text)
             flags = run_rules(text)
             t = target(rng, res["verdict"], flags)
-            src = text + " " + " ".join(fl.quote for fl in flags)
-            if ungrounded_facts(t["summary"] + " " + " ".join(t["next_steps"]), src):
+            # targets must pass the same two-part check that live answers face
+            if check_answer(t["summary"] + " " + " ".join(t["next_steps"]), text, flags, res["score"]):
                 rejected += 1
                 continue
             f.write(json.dumps({"messages": [
