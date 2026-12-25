@@ -56,10 +56,42 @@ class TransformerClassifier:
         return out
 
 
+class EnsembleClassifier:
+    """Logit average of the TF-IDF baseline and a MiniLM sentence-embedding head (see training/experiments.py)."""
+
+    def __init__(self, model_dir: Path):
+        import joblib
+        from sentence_transformers import SentenceTransformer
+
+        meta = json.loads((model_dir / "ensemble" / "ensemble.json").read_text())
+        self.w = float(meta["minilm_weight"])
+        self.tfidf = BaselineClassifier(model_dir / "baseline.joblib")
+        self.head = joblib.load(model_dir / "ensemble" / "minilm_head.joblib")
+        self.encoder = SentenceTransformer(meta["minilm_model"], device="cpu")
+        self.encoder.max_seq_length = 256
+        self.name = "tfidf+minilm"
+
+    def predict_proba(self, texts):
+        import numpy as np
+
+        texts = list(texts)
+        pt = np.clip(np.array(self.tfidf.predict_proba(texts)), 1e-4, 1 - 1e-4)
+        emb = self.encoder.encode(texts, batch_size=32, show_progress_bar=False, normalize_embeddings=True)
+        pm = np.clip(self.head.predict_proba(emb)[:, 1], 1e-4, 1 - 1e-4)
+        z = (1 - self.w) * np.log(pt / (1 - pt)) + self.w * np.log(pm / (1 - pm))
+        return [float(x) for x in 1 / (1 + np.exp(-z))]
+
+
 def load_classifier(model_dir: Path | str = DEFAULT_MODEL_DIR, prefer: str | None = None) -> Classifier:
-    """Load the classifier. ``prefer`` (or $VERITAS_CLASSIFIER) can be 'transformer' or 'baseline'."""
+    """Load the classifier. ``prefer`` (or $VERITAS_CLASSIFIER): 'ensemble', 'transformer' or 'baseline'."""
     model_dir = Path(model_dir)
     prefer = (prefer or os.environ.get("VERITAS_CLASSIFIER", "auto")).lower()
+    if prefer in ("auto", "ensemble") and (model_dir / "ensemble" / "ensemble.json").exists():
+        try:
+            return EnsembleClassifier(model_dir)
+        except Exception:  # noqa: BLE001 - sentence-transformers missing: fall back
+            if prefer == "ensemble":
+                raise
     tdir = model_dir / "transformer"
     if prefer in ("auto", "transformer") and (tdir / "config.json").exists():
         try:

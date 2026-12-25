@@ -50,7 +50,8 @@ def plot_cm(cm, title, path):
 def main():
     test = load_split("test")
     blend = Blend.load(MODEL / "blend.json")
-    clf = load_classifier(MODEL, prefer="baseline" if blend.classifier == "tfidf-logreg" else "transformer")
+    clf = load_classifier(MODEL, prefer={"tfidf-logreg": "baseline", "tfidf+minilm": "ensemble"}.get(
+        blend.classifier, "transformer"))
     texts = test.text.tolist()
     p = np.array(clf.predict_proba(texts))
     flags = [run_rules(t) for t in texts]

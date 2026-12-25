@@ -37,7 +37,8 @@ def features(texts, clf):
 def main():
     val = load_split("val")
     import os
-    clf = load_classifier(MODEL, prefer=os.environ.get("VERITAS_CLASSIFIER", "baseline"))
+    default = "ensemble" if (MODEL / "ensemble" / "ensemble.json").exists() else "baseline"
+    clf = load_classifier(MODEL, prefer=os.environ.get("VERITAS_CLASSIFIER", default))
     print("classifier:", clf.name)
     lp, R = features(val.text.tolist(), clf)
     y = val.label.values.astype(float)

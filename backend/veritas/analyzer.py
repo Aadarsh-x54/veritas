@@ -19,7 +19,7 @@ class Analyzer:
         self.blend = Blend.load(blend_path) if blend_path.exists() else Blend()
         # Load the classifier the blend was fitted for, so its weights and thresholds stay valid.
         # $VERITAS_CLASSIFIER still overrides this.
-        fitted_for = "baseline" if self.blend.classifier == "tfidf-logreg" else (
+        fitted_for = {"tfidf-logreg": "baseline", "tfidf+minilm": "ensemble"}.get(self.blend.classifier) or (
             "transformer" if self.blend.classifier.endswith("-finetuned") else None)
         self.classifier = load_classifier(self.model_dir, prefer=None if not fitted_for else
                                           __import__("os").environ.get("VERITAS_CLASSIFIER", fitted_for))
