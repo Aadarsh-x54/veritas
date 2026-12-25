@@ -55,8 +55,9 @@ def main():
 
     pipe = build()
     feats = pipe.named_steps["features"]
-    Xtr = feats.fit_transform(train.text.tolist())
-    Xva = feats.transform(val.text.tolist())
+    from veritas.rules import mask_denials_batch
+    Xtr = feats.fit_transform(mask_denials_batch(train.text.tolist()))
+    Xva = feats.transform(mask_denials_batch(val.text.tolist()))
     print(f"features ready ({Xtr.shape[1]:,} columns) in {time.time() - t0:.0f}s", flush=True)
 
     for C in (1.0, 4.0, 16.0):
@@ -93,8 +94,11 @@ def main():
 
     # ---- save the winner -------------------------------------------------------------------
     _, clf, C, weight = preds[best_tfidf]
-    pipe.named_steps["clf"] = clf
-    joblib.dump(pipe, MODEL / "baseline.joblib", compress=3)  # best TF-IDF variant is always saved
+    # refit a proper pipeline with the winning settings (a hand-assembled one fails sklearn's fitted check)
+    final = build()
+    final.named_steps["clf"].set_params(C=C)
+    final.fit(train.text.tolist(), ytr, clf__sample_weight=np.where(india_tr, weight, 1.0))
+    joblib.dump(final, MODEL / "baseline.joblib", compress=3)  # best TF-IDF variant is always saved
     meta = {"tfidf_variant": best_tfidf, "C": C, "india_weight": weight, "winner": winner}
     ens = MODEL / "ensemble"
     if winner.startswith("ens-"):

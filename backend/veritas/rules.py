@@ -615,3 +615,36 @@ def run_rules(text: str) -> list[Flag]:
 def rule_vector(flags: list[Flag]) -> list[int]:
     hit = {f.rule for f in flags}
     return [1 if r in hit else 0 for r in RULE_IDS]
+
+
+# --------------------------------------------------------------------------- classifier input
+_DENIABLE = None
+
+
+def mask_denials(text: str) -> str:
+    """Text for the classifier: money and document requests that the offer DENIES ("we never charge a
+    registration fee") are replaced by one marker token. A bag-of-words model cannot read negation, so
+    without this an anti-fraud disclaimer looks like a scam. The rules themselves never see this text."""
+    global _DENIABLE
+    if _DENIABLE is None:
+        _DENIABLE = (FEE_RE, EQUIP_RE, PAYLINK_RE, DOCS_RE, HI_FEE_RE, HI_EQUIP_RE, HI_DOCS_RE)
+    text = normalize(text or "")
+    out, pos = [], 0
+    spans = []
+    for seg in segments(text):
+        for pattern in _DENIABLE:
+            for m in pattern.finditer(seg.text):
+                if _negated(seg.text, m.start()):
+                    spans.append((seg.start + m.start(), seg.start + m.end()))
+    for a, b in sorted(spans):
+        if a < pos:
+            continue
+        out.append(text[pos:a])
+        out.append(" veritasdeniedrequest ")
+        pos = b
+    out.append(text[pos:])
+    return "".join(out)
+
+
+def mask_denials_batch(texts):
+    return [mask_denials(t) for t in texts]

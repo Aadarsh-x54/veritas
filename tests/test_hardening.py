@@ -207,3 +207,21 @@ def test_hindi_and_hinglish(text, rule):
 ])
 def test_hindi_denials_stay_clean(text):
     assert "fee_request" not in rules(text)
+
+
+def test_classifier_input_masks_denied_requests_only():
+    from veritas.rules import mask_denials
+    denied = mask_denials("Acme never asks candidates to pay any registration fee or a security deposit.")
+    assert "veritasdeniedrequest" in denied and "registration fee" not in denied
+    real = mask_denials("Pay the registration fee of Rs 999 now.")
+    assert "veritasdeniedrequest" not in real and "registration fee" in real
+
+
+def test_disclaimer_offer_scores_low():
+    from veritas.analyzer import Analyzer
+    r = Analyzer().analyze("Beware of fraud: Kaveri Labs never asks candidates to pay any registration fee, "
+                           "security deposit or charge for a laptop. Hi Priya, your interview for Data Analyst is "
+                           "confirmed for 4 May at our Chennai office. Contact ritu@kaverilabs.ai to reschedule.")
+    # no red flag fires, and the score stays far from "Likely scam" (it can sit near the low
+    # Suspicious threshold, which is set for recall; see README "Reading these honestly")
+    assert r["flags"] == [] and r["score"] < 35, r["score"]

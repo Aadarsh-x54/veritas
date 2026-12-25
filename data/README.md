@@ -6,6 +6,7 @@
 |---|---|---|---|---|
 | EMSCAD, *Real or Fake Job Posting Prediction* (University of the Aegean, 2014; Kaggle release by shivamb) | 17,356 | 852 | CC0 1.0 | `raw/fake_job_postings.csv` (downloaded by `download_emscad.py`) |
 | Synthetic India-style offers, template generator | 2,000 | 1,000 | Same as this repo | `synthetic/synthetic_offers.jsonl` (`training/generate_synthetic.py`) |
+| LLM-written **training** offers: SmolLM2-1.7B (40) and Qwen2.5-0.5B (120) | 160 | 80 | Same as this repo | `synthetic/llm_train_*.jsonl` (`generate_synthetic_ollama.py --briefs extended`); split by model + brief with the other synthetic rows |
 | LLM-written offers (external test only, never trained on) | 120 | 60 | Same as this repo | `synthetic/synthetic_offers_llm.jsonl` (`training/generate_synthetic_ollama.py --backend transformers --model Qwen/Qwen2.5-1.5B-Instruct`) |
 | Explanation examples for LoRA | 400 | – | Same as this repo | `explanations/train.jsonl` (`training/make_explanation_dataset.py`) |
 
@@ -37,6 +38,17 @@ Built by `training/prepare_data.py` (seed 42) into `processed/{train,val,test}.j
 - No normalised text appears in more than one split. This is asserted in code.
 
 Test skeletons: `genuine_job_post#v0`, `genuine_short_email#v2`, `genuine_short_email#v3`, `scam_fake_offer_letter#v0`, `scam_fake_offer_letter#v1`, `scam_short_hook#v0`, `scam_task#v1`.
+
+## LLM-written training offers
+
+160 offers from two model families that are *not* used for the external test: SmolLM2-1.7B-Instruct (40) and
+Qwen2.5-0.5B-Instruct (120). They use 20 scam briefs and 11 genuine briefs: the 13 base ones plus 7 scam patterns
+(government-job exam fees, overseas visa charges, paid interview slots, screen-sharing apps and OTPs, "send ₹1 to verify",
+USDT tasks, typing work) and 6 genuine ones (rejections, onboarding, LinkedIn outreach, free background checks,
+follow-ups, WhatsApp scheduling). Each is written in one of 6 styles: plain, Hinglish, very short, formal, casual with
+emoji, or with typos. Template placeholders the models still wrote ("[Company Name]") are filled with neutral invented
+values, never with contact details or amounts, and Devanagari output asked for as Hinglish is dropped.
+SmolLM2's Hinglish is weak, and both models sometimes drift from their brief.
 
 ## External test set (LLM-written)
 

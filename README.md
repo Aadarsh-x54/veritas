@@ -38,7 +38,7 @@ Install Tesseract for screenshot OCR: `sudo apt install tesseract-ocr` / `brew i
 make setup-train
 make train              # download data -> splits -> baseline -> blend -> evaluation
 make train-transformer  # optional: fine-tune distilroberta-base, then `make blend eval`
-make test               # 99 tests: rules, edge cases, API safety, OCR, model loading, grounding
+make test               # 119 tests: rules, Hindi/Hinglish, API safety, OCR, model, grounding, real-offer import
 make e2e                # browser end-to-end + accessibility audit (needs `make run` and Chrome)
 ```
 
@@ -78,7 +78,7 @@ Every flag carries the full line (`quote`), the matched phrase, and character of
 
 ### 2. Classifier
 
-- **Shipped (default):** TF-IDF word 1–2-grams plus character 3–5-grams, with class-weighted logistic regression (`training/train_baseline.py`).
+- **Shipped (default):** TF-IDF word 1–2-grams plus character 3–5-grams, with class-weighted logistic regression (C = 16; India-specific rows weighted 3x; denied requests masked first), in `training/train_baseline.py`. `training/experiments.py` compares variants on validation.
 - **Transformer (trained, not default):** `training/train_transformer.py` fine-tunes `distilroberta-base` (or MiniLM, via `--model`) with inverse-frequency **weighted cross-entropy** and majority-class **downsampling**. It was trained here for 2 epochs on CPU (~1 hour) and lost to the baseline on validation, see [`reports/model_comparison.md`](reports/model_comparison.md). The app always loads the classifier its blend was fitted for; to switch, run `VERITAS_CLASSIFIER=transformer python training/fit_blend.py` and start the API with the same variable. The 317 MB weights are git-ignored.
 
 ### 3. Calibrated blend (`backend/veritas/scoring.py`, `training/fit_blend.py`)
@@ -123,33 +123,66 @@ Held-out test set, final score at the *Suspicious* threshold (full report: [`rep
 
 | Test slice | Precision | Recall (scams) | F1 | ROC AUC | n |
 |---|---|---|---|---|---|
-| All test data | 0.905 | **0.958** | 0.930 | 0.994 | 3,059 |
-| EMSCAD public postings | 0.790 | **0.883** | 0.834 | 0.989 | 2,604 |
-| Synthetic India offers, unseen templates | 0.974 | **1.000** | 0.987 | 1.000 | 455 |
-| **Offers written by an AI model, new style (external)** | **0.581** | **0.600** | **0.590** | **0.686** | **60** |
+| All test data | 0.818 | **0.960** | 0.883 | 0.994 | 3,074 |
+| EMSCAD public postings | 0.801 | **0.883** | 0.840 | 0.991 | 2,604 |
+| Synthetic India offers, unseen templates | 0.827 | **1.000** | 0.905 | 0.998 | 470 |
+| **Offers written by an AI model, new style (external)** | **0.510** | **0.833** | **0.633** | **0.723** | **60** |
 
 > **The last row is the number to quote.** The first three slices come from the same sources as the training
-> data. The external slice is 60 offers written by a different generator (Qwen2.5-1.5B, from short briefs),
-> held out and never studied. On text in an unfamiliar style, Veritas currently catches about 3 in 5 scams.
-> The rules still fire with perfect precision when a scam asks for money, a UPI payment or documents, but
-> generic-sounding scams with no concrete ask, and polished genuine emails full of placeholders, are where it
-> struggles. Real, labelled Indian offers are the most valuable next step.
+> data. The external slice is 60 offers written by a model the system never trained on (Qwen2.5-1.5B, from short
+> briefs), held out and never studied. On text in an unfamiliar style, Veritas now catches **about 5 in 6
+> scams** (up from 3 in 5), but about half of what it flags there is genuine. When a scam asks for money, a UPI
+> payment or documents, the rules fire with perfect precision. The weak spots are generic-sounding scams with no
+> concrete ask, and polished genuine emails. Real, labelled Indian offers are the most valuable next step.
 
 Confusion matrix (all test data):
 
 | | Predicted genuine | Predicted scam |
 |---|---|---|
-| Actual genuine | 2,667 | 36 |
-| Actual scam | 15 | 341 |
+| Actual genuine | 2,624 | 79 |
+| Actual scam | 15 | 356 |
+
+**What changed in the latest model** (both models scored on the same test sets):
+
+| Slice | Previous F1 | Current F1 | Previous ROC AUC | Current ROC AUC |
+|---|---|---|---|---|
+| All test data | 0.841 | **0.883** | 0.993 | **0.994** |
+| EMSCAD | 0.834 | **0.840** | 0.989 | **0.991** |
+| Synthetic India | 0.844 | **0.905** | 0.990 | **0.998** |
+| AI-written, external | 0.590 | **0.633** | 0.686 | **0.723** |
+
+Three changes produced this, each chosen on validation data only ([`reports/experiments.md`](reports/experiments.md)):
+1. **More varied training text:** 160 offers written by two other model families (SmolLM2-1.7B and Qwen2.5-0.5B) from
+   20 scam and 11 genuine briefs in 6 writing styles, including Hinglish. Qwen2.5-1.5B is kept out entirely, so the external test stays honest.
+2. **India-specific rows weighted 3x**, and weaker regularisation (C = 16).
+3. **Negation masking for the classifier:** a denied request ("we never charge a registration fee") is replaced by one
+   marker token before the classifier reads the text. A bag-of-words model cannot read "never", so anti-fraud
+   disclaimers in genuine offers used to look like scams (average score 0.55, now 0.19).
+
+A sentence-embedding model (MiniLM) and ensembles with it were also tried, and they lost.
 
 **Reading these honestly:**
 
 - Overall scam recall meets the ≥ 0.90 target. On EMSCAD alone it is 0.883, just short. That slice is long US job ads from 2012–2014.
-- **The fine-tuned DistilRoBERTa did not beat the baseline** (validation average precision 0.865 vs 0.963), and no ensemble of the two helped, so the baseline stays the default. Setup, numbers and what to try on a GPU are in [`reports/model_comparison.md`](reports/model_comparison.md).
+- The *Suspicious* threshold is low (15 of 100), because it is set to catch at least 90% of scams in each validation
+  source. Some genuine offers therefore show "Suspicious" **with no red flags**. The page says so and explains that the
+  wording alone resembles scams. Treat a flag-free "Suspicious" as "check it", not as "scam".
+- **The fine-tuned DistilRoBERTa did not beat the baseline** (validation average precision 0.865 vs 0.963), and no ensemble of the two helped. Setup, numbers and what to try on a GPU are in [`reports/model_comparison.md`](reports/model_comparison.md).
 - The synthetic slice holds out whole phrasing skeletons, but one generator made all of it, so it is easier than real messages.
 - See [`data/README.md`](data/README.md) for sources, labels and limits.
 
 These numbers are for the shipped **TF-IDF baseline**. The report and the About page are regenerated by `make blend eval`.
+
+---
+
+## Real offers, deployment
+
+- **Real, labelled offers:** see [`data/real/README.md`](data/real/README.md) for how to collect, redact and label them.
+  `make real-import` validates and redacts them (the email domain and UPI suffix survive for the rules), dedupes them and splits them 50/50.
+  The test half then appears as its own row in `reports/metrics.md` and on the About page.
+- **Deployment:** [`DEPLOY.md`](DEPLOY.md) covers sizing, a VPS with automatic HTTPS (`docker-compose.prod.yml` + Caddy),
+  Render (`render.yaml`) and other Docker hosts, plus a pre-launch checklist.
+- **Measuring the 7B explainer:** with Ollama running, `make explainer-check` writes `reports/explainer_check_ollama.md`.
 
 ---
 
@@ -178,11 +211,11 @@ Environment variables: `VERITAS_LLM`, `OLLAMA_HOST`, `VERITAS_USE_LLM=0` (templa
 - **Obfuscation-resistant rules:** text is normalised without changing its length (stylised "bold" WhatsApp letters, full-width digits, zero-width and non-breaking characters), so highlights still line up.
 - **Negation that understands scams:** "we never charge a fee" is a denial; "no refund of the fee", "non-refundable deposit" and "we don't ask for money, but…" are not.
 - **Measured false alarms:** on 5,339 genuine validation/test postings, the noisiest rule (urgency) fires on 0.4% (it was 5.8% before it required pressure aimed at the candidate); every other rule is at or below 0.1%.
-- **Hinglish:** common fee and contact phrasings ("Rs 999 jama karo", "WhatsApp pe contact karo").
+- **Hindi and Hinglish:** Devanagari and romanised-Hindi patterns for fees, equipment, no interview, urgency, chat-only contact, documents and task scams ("रजिस्ट्रेशन फीस जमा करें", "bina interview direct joining", "Aadhaar aur bank details bhejo"). Hindi negation comes after the noun ("koi fees nahi lete", "फीस नहीं"), and the rules handle that.
 - **API:** per-client rate limit (`VERITAS_RATE_LIMIT`, default 30 checks a minute), security headers including a strict CSP, generic 500 errors, validation errors that never echo the submitted text, request size limits.
 - **Uploads:** content-based type detection, a 40-megapixel cap against decompression bombs, OCR timeouts, password-protected PDF handling, OCR run off the event loop.
 - **Frontend:** request timeout, paste a screenshot straight into the text box, long-text warning, Copy result, a no-JavaScript message, sample titles that do not give the answer away.
-- **Testing:** 99 pytest tests plus a browser end-to-end run (`make e2e`) with an axe-core WCAG audit of every page at three screen widths, a keyboard check and a real PDF upload. GitHub Actions runs both on every push.
+- **Testing:** 119 pytest tests plus a browser end-to-end run (`make e2e`) with an axe-core WCAG audit of every page at three screen widths, a keyboard check and a real PDF upload. GitHub Actions runs both on every push.
 - **Container:** runs as a non-root user.
 
 ---

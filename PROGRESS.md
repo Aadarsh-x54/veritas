@@ -19,7 +19,7 @@ session (or a new person) can pick up from here.
 | Tests | 51 pytest tests, all passing | `tests/` |
 | Packaging | Makefile, Dockerfile, docker-compose (app + Ollama), README with demo script | repo root |
 
-## Status (2026-12-24)
+## Status (2026-12-25)
 
 ### Done since the first pause
 - **Hardening:** obfuscation-resistant rules, scam-aware negation, Hinglish phrasings, urgency false alarms
@@ -38,12 +38,22 @@ session (or a new person) can pick up from here.
    recall 0.600. That gap from the in-distribution 0.958 recall is now the headline limitation.
 3. The explainer checks were re-run after fixing three checker bugs that the LoRA run exposed. Results are in the README.
 
+### Finished on 2026-12-25
+- **Hindi/Hinglish rules** with after-the-noun negation.
+- **Real-offer labelling kit** (`data/real/`, `make real-import`). It is waiting for real messages.
+- **Deployment:** `docker-compose.prod.yml` (Caddy HTTPS), `render.yaml`, `DEPLOY.md`. Not yet run on a real host.
+- **Varied training data** (160 LLM-written offers from SmolLM2-1.7B and Qwen2.5-0.5B), India rows weighted 3x,
+  negation masking for the classifier. External held-out F1 went from 0.590 to 0.633, and recall from 0.600 to 0.833.
+- `make explainer-check` is ready for the 7B model through Ollama.
+
 ### What would help most next
-1. **Real labelled offers** (consented user reports, cybercrime advisories) as a real-world test set and training data.
-2. Train on more varied text: add LLM-written offers from several models and briefs, and keep one generator held out.
-3. A transformer on a GPU with longer inputs (`--max-length 512 --max-genuine 0`); see `reports/model_comparison.md`.
-4. Measure the 7B explainer through Ollama with `training/check_explainer_llm.py --backend ollama`.
-5. Run the Docker build and deploy; Hindi/Hinglish beyond the current keyword coverage.
+1. **Real labelled offers** (see `data/real/README.md`). Then run `make real-import data train`.
+2. **Run on your PC:** `git clone`, then `docker compose up --build`, then `ollama pull qwen2.5:7b-instruct`, then `make explainer-check`.
+3. **Deploy** (DEPLOY.md) and point a domain at it.
+4. **More generator families** for training (Llama 3.2, Gemma 2, Phi), keeping one family held out each time.
+5. **Precision on unfamiliar text** is the main weakness (0.51 on the external set). Ideas: a calibrated second
+   threshold for flag-free scores, or more genuine LLM-written examples.
+6. A transformer on a GPU with longer inputs; see `reports/model_comparison.md`.
 
 Tell the next session: "Continue Veritas from PROGRESS.md".
 
