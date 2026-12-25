@@ -118,6 +118,13 @@ def fill_placeholders(text: str, rng: random.Random) -> str:
         if any(w in k for w in ("email", "e-mail", "phone", "number", "contact", "link", "url", "website",
                                 "address", "amount", "fee", "salary", "stipend", "upi", "account")):
             return "the details shared earlier"
+        generic = {"skill": "skills", "experience": "experience", "qualification": "qualifications",
+                   "team": "team", "department": "team", "division": "team", "industry": "industry",
+                   "field": "field", "project": "projects", "location": "office", "city": "office",
+                   "venue": "office", "platform": "website", "portal": "careers portal"}
+        for w, word in generic.items():
+            if w in k:
+                return word
         if "company" in k or "organi" in k or "firm" in k:
             return pick("company")
         if any(w in k for w in ("your name", "recruiter", "hr", "sender", "manager", "signature")):
@@ -130,9 +137,10 @@ def fill_placeholders(text: str, rng: random.Random) -> str:
             return pick("time")
         if "date" in k or "day" in k:
             return pick("date")
-        return "the details shared earlier"
+        return ""
 
-    return _PLACEHOLDER.sub(repl, text)
+    out = _PLACEHOLDER.sub(repl, text)
+    return re.sub(r"[ \t]{2,}", " ", out)
 
 
 def mostly_devanagari(text: str) -> bool:
