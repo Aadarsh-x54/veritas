@@ -101,7 +101,13 @@ def main():
     a = ap.parse_args()
 
     em = load_emscad(Path(a.emscad))
-    syn = load_synthetic([Path(p) for p in a.synthetic])
+    syn_paths = [Path(p) for p in a.synthetic]
+    # LLM-written training offers from generators other than the held-out one (Qwen2.5-1.5B)
+    syn_paths += sorted((ROOT / "data/synthetic").glob("llm_train_*.jsonl"))
+    real_train = ROOT / "data/real/processed/train.jsonl"
+    if real_train.exists():
+        syn_paths.append(real_train)  # real offers are split by group like the synthetic ones
+    syn = load_synthetic(syn_paths)
     stats = {"emscad_raw": len(em), "synthetic_raw": len(syn)}
 
     for name, df in (("em", em), ("syn", syn)):

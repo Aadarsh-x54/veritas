@@ -9,3 +9,7 @@ model/explainer-lora/merged/
 *.gguf
 .DS_Store
 data/processed/*.jsonl
+data/real/*.csv
+!data/real/offers_template.csv
+data/real/processed/
+.env

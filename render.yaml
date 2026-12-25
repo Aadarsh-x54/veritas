@@ -1,0 +1,19 @@
+# Render blueprint: New > Blueprint, pick this repo. Free/Starter plans have no GPU and little RAM, so this
+# runs without the LLM explainer (template explanations). Render terminates HTTPS for you.
+services:
+  - type: web
+    name: veritas
+    runtime: docker
+    dockerfilePath: backend/Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: VERITAS_USE_LLM
+        value: "0"
+      - key: VERITAS_TRUST_PROXY
+        value: "1"
+      - key: VERITAS_RATE_LIMIT
+        value: "30/60"
+      - key: VERITAS_STORE_OFFERS
+        value: "0"

@@ -178,3 +178,32 @@ def test_phrasings_found_in_llm_dev_set(text, rule):
 def test_interview_process_is_not_flagged():
     assert "no_interview" not in rules("The process has an aptitude test followed by two interviews.")
     assert "messaging_only" not in rules("We will share the schedule on WhatsApp; the official invite comes by email.")
+
+
+# ------------------------------------------------------------------ Hindi / Hinglish
+@pytest.mark.parametrize("text,rule", [
+    ("रजिस्ट्रेशन फीस ₹999 जमा करें।", "fee_request"),
+    ("24 घंटे के अंदर भुगतान करें।", "urgency"),
+    ("बिना इंटरव्यू सीधी जॉइनिंग।", "no_interview"),
+    ("आधार और पैन कार्ड भेजें।", "sensitive_documents"),
+    ("व्हाट्सएप पर संपर्क करें।", "messaging_only"),
+    ("लैपटॉप के लिए ₹2999 शुल्क।", "pay_for_equipment"),
+    ("घर बैठे पैसे कमाएं, सिर्फ वीडियो लाइक करें।", "task_scam"),
+    ("Registration fees lagegi Rs 499, jaldi pay karo.", "fee_request"),
+    ("Bina interview direct joining.", "no_interview"),
+    ("Sirf whatsapp pe baat karo.", "messaging_only"),
+    ("Like karo aur ghar baithe paise kamao.", "task_scam"),
+    ("Aadhaar aur bank details bhejo verification ke liye.", "sensitive_documents"),
+    ("Laptop ke liye charge 2999 dena hoga.", "pay_for_equipment"),
+])
+def test_hindi_and_hinglish(text, rule):
+    assert rule in rules(text)
+
+
+@pytest.mark.parametrize("text", [
+    "हम कोई फीस नहीं लेते। इंटरव्यू के बाद ऑफर लेटर ईमेल पर आएगा।",
+    "Hum koi fees nahi lete, interview ke baad offer milega.",
+    "Registration fees nahi lagegi, ye bilkul free hai.",
+])
+def test_hindi_denials_stay_clean(text):
+    assert "fee_request" not in rules(text)

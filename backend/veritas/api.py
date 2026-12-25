@@ -207,7 +207,8 @@ def metrics():
     key = f"final_score>={t['suspicious']}_(Suspicious_or_worse)"
     labels = {"All test data": "All held-out data", "EMSCAD test (public postings)": "Public job postings (EMSCAD)",
               "Synthetic India held-out (unseen templates)": "Indian offers (synthetic, unseen templates)",
-              "LLM-written offers, held-out half (external, never trained on or studied)": "Offers written by an AI model, new style (external test)"}
+              "LLM-written offers, held-out half (external, never trained on or studied)": "Offers written by an AI model, new style (external test)",
+              "Real offers, test half (hand-labelled)": "Real offers (hand-labelled)"}
     rows = [{"name": labels.get(k, k), **{x: v[key][x] for x in ("precision", "recall", "f1", "n")}}
             for k, v in m["slices"].items() if "dev half" not in k]
     clf = m["classifier"]

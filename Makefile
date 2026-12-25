@@ -3,10 +3,10 @@ PY ?= python3
 PORT ?= 8000
 
 .PHONY: help setup setup-train data synthetic synthetic-ollama train train-baseline train-transformer \
-        blend eval explanations lora test e2e resume run docker screenshots clean
+        blend eval explanations lora test e2e explainer-check real-import deploy resume run docker screenshots clean
 
 help:
-	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-20s %s\n",$$1,$$2}'
+	@grep -E '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-20s %s\n",$$1,$$2}'
 
 setup: ## Install runtime dependencies (API + baseline model)
 	$(PY) -m pip install -r backend/requirements.txt
@@ -51,6 +51,15 @@ test: ## Run the pytest suite
 
 e2e: ## Browser end-to-end + accessibility checks (needs `make run` in another terminal and Chrome)
 	cd tests/e2e && npm install --no-audit --no-fund && node e2e.js
+
+explainer-check: ## Measure the Ollama explainer with the grounding check (needs Ollama running locally)
+	cd training && $(PY) check_explainer_llm.py --backend ollama --model $${VERITAS_LLM:-qwen2.5:7b-instruct} --n 20 --out ../reports/explainer_check_ollama.md
+
+real-import: ## Import hand-labelled real offers from data/real/*.csv (see data/real/README.md)
+	$(PY) training/import_real_offers.py data/real/*.csv
+
+deploy: ## Production: app + HTTPS via Caddy (needs .env, see DEPLOY.md)
+	docker compose -f docker-compose.prod.yml up -d --build
 
 resume: ## Run every remaining training step (see PROGRESS.md)
 	bash training/run_remaining.sh

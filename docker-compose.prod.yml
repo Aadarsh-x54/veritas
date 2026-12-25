@@ -1,0 +1,57 @@
+# Production: Veritas behind Caddy (automatic HTTPS from Let's Encrypt).
+#   cp deploy/.env.example .env   # set DOMAIN and the rest
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Add the local LLM explainer (needs ~8 GB RAM more):
+#   docker compose -f docker-compose.prod.yml --profile llm up -d --build
+services:
+  veritas:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: .env
+    environment:
+      VERITAS_TRUST_PROXY: "1"          # Caddy sets X-Forwarded-For; needed for per-client rate limits
+      VERITAS_STORE_OFFERS: "0"
+      OLLAMA_HOST: http://ollama:11434
+    expose: ["8000"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: {memory: 1500m}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  caddy:
+    image: caddy:2-alpine
+    depends_on: [veritas]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+  ollama:
+    profiles: ["llm"]
+    image: ollama/ollama:latest
+    volumes: [ollama:/root/.ollama]
+    restart: unless-stopped
+
+  ollama-pull:
+    profiles: ["llm"]
+    image: ollama/ollama:latest
+    depends_on: [ollama]
+    environment: {OLLAMA_HOST: http://ollama:11434}
+    entrypoint: ["/bin/sh", "-c", "sleep 3 && ollama pull ${VERITAS_LLM:-qwen2.5:7b-instruct}"]
+    restart: "no"
+
+volumes:
+  caddy_data:
+  caddy_config:
+  ollama:

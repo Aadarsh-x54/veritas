@@ -1,0 +1,17 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Uploads are capped at 8 MB by the app; refuse anything far larger at the edge.
+	request_body {
+		max_size 10MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# No "log" directive on purpose: Caddy then writes no access logs, so client IPs and URLs are not
+	# kept at the proxy. The app's own logs hold timings and sizes only, never offer text.
+	reverse_proxy veritas:8000
+}

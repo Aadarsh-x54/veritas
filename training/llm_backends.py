@@ -45,7 +45,7 @@ class TransformersBackend:
         self.tok = AutoTokenizer.from_pretrained(adapter or model)
         # "auto": bfloat16 for models above ~1B parameters (halves memory on small machines), else float32
         if dtype == "auto":
-            dtype = "bfloat16" if any(x in model.lower() for x in ("1.5b", "3b", "7b", "8b")) else "float32"
+            dtype = "bfloat16" if any(x in model.lower() for x in ("1.5b", "1.7b", "3b", "7b", "8b")) else "float32"
         self.model = AutoModelForCausalLM.from_pretrained(model, dtype=getattr(torch, dtype), low_cpu_mem_usage=True)
         if adapter:
             from peft import PeftModel

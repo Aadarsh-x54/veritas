@@ -12,6 +12,9 @@ Usage:
         --out data/synthetic/synthetic_offers_llm.jsonl
     # without an Ollama server, run a Hugging Face model in-process:
     python training/generate_synthetic_ollama.py --backend transformers --model Qwen/Qwen2.5-0.5B-Instruct --n 300
+    # training data from other model families, with more patterns and styles:
+    python training/generate_synthetic_ollama.py --backend transformers --briefs extended \
+        --model HuggingFaceTB/SmolLM2-1.7B-Instruct --n 120 --out data/synthetic/llm_train_smollm2.jsonl
 """
 from __future__ import annotations
 
@@ -46,6 +49,29 @@ GENUINE_BRIEFS = {
     "llm_genuine_campus": "is a genuine campus placement message mentioning an aptitude test and interviews",
     "llm_genuine_warning": "is a genuine recruiter message that also warns the candidate the company never charges fees",
 }
+# Extra patterns used for TRAINING data (--briefs extended). The external test set was made with the
+# base briefs above by a different model (Qwen2.5-1.5B), so it stays a test of an unseen generator.
+SCAM_BRIEFS_EXTRA = {
+    "llm_scam_govt_job": "offers a government job (railways, SSC, a PSU) and asks for an exam or application fee by UPI",
+    "llm_scam_overseas": "offers a job in Dubai, Canada or the UK and asks for visa processing or medical test charges",
+    "llm_scam_interview_slot": "asks the candidate to pay to book an interview slot or an online assessment",
+    "llm_scam_remote_app": "asks the candidate to install a screen-sharing or 'HR verification' app and share an OTP",
+    "llm_scam_bank_verify": "asks the candidate to send one rupee or a small amount to 'verify the salary account'",
+    "llm_scam_crypto_task": "offers daily income for simple online tasks paid in USDT, after a small first deposit",
+    "llm_scam_typing": "offers work-from-home typing or form-filling with a refundable registration charge",
+}
+GENUINE_BRIEFS_EXTRA = {
+    "llm_genuine_rejection": "is a polite rejection after an interview, from the company's official email",
+    "llm_genuine_onboarding": "lists documents to bring on the first day; the company gives the laptop and ID card",
+    "llm_genuine_linkedin": "is a recruiter reaching out on LinkedIn about a role and asking for a convenient time to talk",
+    "llm_genuine_bgv": "explains that a background verification agency will contact the candidate, at no cost to them",
+    "llm_genuine_followup": "follows up after a final interview with the next steps and a realistic salary range",
+    "llm_genuine_whatsapp": "is a genuine HR message on WhatsApp sharing interview timing, with the official invite sent by email",
+}
+STYLES = ["", "Write it in Hinglish (Hindi written in English letters, mixed with English).",
+          "Keep it very short, under 60 words, like a real chat message.",
+          "Make it formal and polished.", "Make it casual, with a few emoji.",
+          "Include a few small spelling or grammar mistakes, as real messages often have."]
 CHANNELS = ["an email", "a WhatsApp message", "a Telegram message", "a formal offer letter", "an SMS"]
 CITIES = ["Bengaluru", "Hyderabad", "Pune", "Chennai", "Noida", "Mumbai", "Kolkata", "Jaipur", "Kochi"]
 
@@ -53,11 +79,65 @@ PROMPT = """Write {channel} sent to a job seeker in {city}, India. The message {
 Make it realistic, between 60 and 180 words, using Indian English and rupee amounts where natural.
 Invent company and person names; do not use real phone numbers.
 Output only the message text, with no title, notes or explanation."""
+PROMPT_EXTENDED = """Write {channel} sent to a job seeker in {city}, India. The message {brief}.
+Make it realistic, using Indian English and rupee amounts where natural. {style}
+Use concrete invented names for the company and people: never placeholders like [Company Name] or [Your Name].
+Do not use real phone numbers. Output only the message text, with no title, notes or explanation."""
 
 
 def clean(text: str) -> str:
     text = re.sub(r"^(here is|here's|sure)[^\n]*\n+", "", text, flags=re.I).strip()
     return text.strip('"').strip()
+
+
+FILL = {
+    "company": ["Nirmaan Analytics", "Kestrel Softlabs", "Saffron Grid", "Banyan Health", "Udaan Logistics",
+                "Peepal Learning", "Tarang Media", "Indus Cloudworks", "Kaveri Labs", "Aravali Fintech"],
+    "name": ["Priya", "Rahul", "Ananya", "Arjun", "Sneha", "Vikram", "Kavya", "Rohan", "Meera", "Imran"],
+    "hr": ["Ritu Sharma", "Amit Verma", "Sunita Rao", "Deepak Nair", "Shalini Gupta", "Farhan Qureshi"],
+    "role": ["Data Analyst", "Customer Support Associate", "Software Engineer Trainee", "Marketing Intern",
+             "Business Analyst", "Content Writer"],
+    "date": ["12 January", "3 February", "18 March", "7 April", "22 May"],
+    "time": ["10:30 AM", "2:00 PM", "11:00 AM", "4:30 PM"],
+}
+_PLACEHOLDER = re.compile(r"\[([^\[\]\n]{2,40})\]")
+
+
+def fill_placeholders(text: str, rng: random.Random) -> str:
+    """Replace template placeholders ("[Company Name]") with neutral invented values, so the text reads
+    like a real message. Only names, roles, dates and times are filled; placeholders for contact
+    details or money are replaced with neutral words, never with something that looks like a scam signal."""
+    chosen: dict[str, str] = {}
+
+    def pick(kind):
+        chosen.setdefault(kind, rng.choice(FILL[kind]))
+        return chosen[kind]
+
+    def repl(m):
+        k = m.group(1).lower()
+        if any(w in k for w in ("email", "e-mail", "phone", "number", "contact", "link", "url", "website",
+                                "address", "amount", "fee", "salary", "stipend", "upi", "account")):
+            return "the details shared earlier"
+        if "company" in k or "organi" in k or "firm" in k:
+            return pick("company")
+        if any(w in k for w in ("your name", "recruiter", "hr", "sender", "manager", "signature")):
+            return pick("hr")
+        if any(w in k for w in ("name", "candidate", "applicant", "student", "job seeker")):
+            return pick("name")
+        if any(w in k for w in ("position", "role", "job title", "designation", "job")):
+            return pick("role")
+        if "time" in k:
+            return pick("time")
+        if "date" in k or "day" in k:
+            return pick("date")
+        return "the details shared earlier"
+
+    return _PLACEHOLDER.sub(repl, text)
+
+
+def mostly_devanagari(text: str) -> bool:
+    letters = [c for c in text if c.isalpha()]
+    return bool(letters) and sum("\u0900" <= c <= "\u097f" for c in letters) / len(letters) > 0.3
 
 
 def main():
@@ -67,7 +147,13 @@ def main():
     ap.add_argument("--out", default="data/synthetic/synthetic_offers_llm.jsonl")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--backend", choices=["ollama", "transformers"], default="ollama")
+    ap.add_argument("--briefs", choices=["base", "extended"], default="base",
+                    help="extended adds 13 more patterns, 5 writing styles and bans placeholders (for training data)")
     a = ap.parse_args()
+    scam_briefs, genuine_briefs = dict(SCAM_BRIEFS), dict(GENUINE_BRIEFS)
+    if a.briefs == "extended":
+        scam_briefs.update(SCAM_BRIEFS_EXTRA)
+        genuine_briefs.update(GENUINE_BRIEFS_EXTRA)
     rng = random.Random(a.seed)
     backend = make_backend(a.backend, a.model)
     try:
@@ -85,22 +171,32 @@ def main():
     with out.open("a", encoding="utf-8") as f:
         while written < a.n:
             label = written % 2 == 0
-            family, brief = rng.choice(list((SCAM_BRIEFS if label else GENUINE_BRIEFS).items()))
+            family, brief = rng.choice(list((scam_briefs if label else genuine_briefs).items()))
             channel = rng.choice(CHANNELS)
-            prompt = PROMPT.format(channel=channel, city=rng.choice(CITIES), brief=brief)
+            if a.briefs == "extended":
+                style = rng.choice(STYLES)
+                prompt = PROMPT_EXTENDED.format(channel=channel, city=rng.choice(CITIES), brief=brief, style=style)
+            else:
+                style = ""
+                prompt = PROMPT.format(channel=channel, city=rng.choice(CITIES), brief=brief)
             try:
                 text = clean(backend.generate(prompt, temperature=rng.uniform(0.7, 1.0), max_new_tokens=300))
+                if a.briefs == "extended":
+                    if mostly_devanagari(text):  # asked for Hinglish, got broken Devanagari: drop
+                        continue
+                    text = fill_placeholders(text, rng)
             except Exception as e:  # noqa: BLE001
                 print("generation failed, retrying:", e)
                 time.sleep(2)
                 continue
             key = " ".join(text.lower().split())
-            if len(text) < 80 or key in seen:
+            if len(text) < 60 or key in seen:
                 continue
             seen.add(key)
             f.write(json.dumps({"text": text, "label": int(label), "source": "synthetic_llm", "generator": backend.name,
-                                "family": family, "group": f"{family}#{channel}",
-                                "channel": channel}, ensure_ascii=False) + "\n")
+                                "family": family, "group": f"{backend.name}#{family}",
+                                "channel": channel, "style": style}, ensure_ascii=False) + "\n")
+            f.flush()
             written += 1
             if written % 50 == 0:
                 print(f"{written}/{a.n}")

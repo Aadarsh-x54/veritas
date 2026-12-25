@@ -106,6 +106,23 @@ def main():
             }
         results["external_generator"] = sorted(ext_all.generator.unique()) if "generator" in ext_all else ["unknown"]
 
+    real_path = MODEL.parent / "data/real/processed/test.jsonl"
+    if real_path.exists():
+        import pandas as pd
+        real = pd.read_json(real_path, lines=True)
+        if len(real) and real.label.nunique() == 2:
+            rp = np.array(clf.predict_proba(real.text.tolist()))
+            rfl = [run_rules(t) for t in real.text]
+            rs = np.array([blend.score(pi, f) for pi, f in zip(rp, rfl)])
+            ry = real.label.values
+            results["slices"]["Real offers, test half (hand-labelled)"] = {
+                "classifier_only_p>=0.5": prf(ry, rp >= 0.5),
+                f"final_score>={blend.t_suspicious}_(Suspicious_or_worse)": prf(ry, rs >= blend.t_suspicious),
+                f"final_score>={blend.t_scam}_(Likely_scam)": prf(ry, rs >= blend.t_scam),
+                "rules_only_any_high_severity": prf(ry, np.array([any(f.severity == "high" for f in fl) for fl in rfl])),
+                "roc_auc_final": round(float(roc_auc_score(ry, rs)), 3),
+            }
+
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "metrics.json").write_text(json.dumps(results, indent=2))
     cm = confusion_matrix(y, scores >= blend.t_suspicious, labels=[0, 1])

@@ -94,7 +94,7 @@ AMOUNT_RE = re.compile(
 )
 NEGATION_RE = re.compile(
     r"\b(no|not|never|zero|nil|without|don't|do not|does not|doesn't|will not|won't|free of"
-    r"|beware|fraud|scam|fake)\b",
+    r"|beware|fraud|scam|fake)\b|कभी\s+नहीं|नहीं|कोई\s+शुल्क\s+नहीं",
     re.I,
 )
 
@@ -150,6 +150,7 @@ def segments(text: str) -> list[Segment]:
     return out
 
 
+_HI_NEG_AHEAD_RE = re.compile(r"^[^.\n!?]{0,40}?(?:नहीं|नही|\bnahi\b|\bnahin\b|\bnai\b)", re.I)
 _CLAUSE_BREAK = re.compile(r"[.;!?]|\bbut\b|\bhowever\b|\bthough\b|\bwhereas\b", re.I)
 _NOT_A_DENIAL = re.compile(r"\b(?:no|non|not)[\s-]*refund|\bno\s+(?:extra|other|hidden)\b|\bnot\s+(?:only|just)\b", re.I)
 
@@ -160,6 +161,9 @@ def _negated(seg: str, match_start: int) -> bool:
     Only looks back to the start of the current clause, and ignores phrases that sound negative
     but support a scam ("no refund of the fee", "non-refundable deposit", "not only ... but").
     """
+    # Hindi / Hinglish put the negation after the phrase: "fees nahi lagegi", "फीस नहीं ली जाती"
+    if _HI_NEG_AHEAD_RE.search(seg[match_start:match_start + 45]):
+        return True
     window = seg[max(0, match_start - 60):match_start]
     breaks = list(_CLAUSE_BREAK.finditer(window))
     if breaks:
@@ -356,8 +360,62 @@ PERIOD_RE = re.compile(
 )
 
 
+
+# --------------------------------------------------------------------------- Hindi / Hinglish
+# Devanagari and romanised Hindi phrasings of the same patterns. Hindi puts the negation after the
+# noun ("hum koi fees nahi lete", "हम कोई फीस नहीं लेते"), so _negated also looks a little ahead
+# for नहीं / nahi.
+_HI = lambda p: re.compile(p, re.I)  # noqa: E731
+HI_FEE_RE = _HI(
+    r"(?:रजिस्ट्रेशन|पंजीकरण|ट्रेनिंग|प्रशिक्षण|सिक्योरिटी|जॉइनिंग|ज्वाइनिंग|आवेदन|प्रोसेसिंग|वेरिफिकेशन)\s*(?:फीस|शुल्क|चार्ज|राशि)"
+    r"|(?:फीस|शुल्क|पैसे|राशि|रुपये|रुपए)\s*(?:जमा|भेज|भुगतान|देने|देना|देनी)"
+    r"|(?:₹|रु\.?|rs\.?)\s*[\d,]+\s*(?:/-)?\s*(?:जमा|भेजें|भेजो|का\s+भुगतान)"
+    r"|\b(?:registration|joining|training|security|processing)\s+(?:fees?|charges?|amount)\s+(?:lagega|lagegi|lagenge|dena|deni|dene|bharna|bharni)\b"
+    r"|\b(?:fees?|charges?|paise|paisa|amount)\s+(?:lagega|lagegi|lagenge|lagta|lagti)\b"
+    r"|\b(?:pay|payment|bhugtan)\s+(?:karna|karni|karo|karein|karen)\s+(?:hoga|hogi|padega|padegi)\b"
+)
+HI_EQUIP_RE = _HI(
+    r"(?:लैपटॉप|आईडी\s*कार्ड|किट|यूनिफॉर्म)\s*(?:के\s+लिए\s+)?(?:(?:₹|रु\.?|rs\.?)\s*[\d,]+\s*(?:/-)?\s*)?(?:का\s+)?(?:चार्ज|शुल्क|पैसे|फीस|भुगतान)"
+    r"|\b(?:laptop|id\s*card|kit|uniform)\s+(?:ke\s+liye|ka|ki)\s+(?:charge|fees?|paise|payment)\b"
+)
+HI_NO_INTERVIEW_RE = _HI(
+    r"(?:बिना|बगैर)\s*(?:किसी\s+)?(?:इंटरव्यू|साक्षात्कार|टेस्ट)|(?:इंटरव्यू|साक्षात्कार)\s*(?:की\s+)?(?:ज़रूरत|जरूरत|आवश्यकता)\s*नहीं"
+    r"|(?:कोई|no)\s+(?:इंटरव्यू|साक्षात्कार)\s*नहीं|सीधी?\s+(?:जॉइनिंग|ज्वाइनिंग|भर्ती)"
+    r"|\bbina\s+(?:kisi\s+)?interview\b|\binterview\s+(?:ki\s+)?(?:zarurat|jarurat|zaroorat|jaroorat)\s+nahi\b|\binterview\s+nahi\b"
+    r"|\bdirect\s+joining\b"
+)
+HI_URGENCY_RE = _HI(
+    r"(?:तुरंत|फौरन|जल्दी|आज\s+ही)\s*(?:जमा|भुगतान|पेमेंट|कन्फर्म|भेजें|भेजो|करें|करो)"
+    r"|\d+\s*घंटे\s*(?:के\s+)?(?:अंदर|भीतर|में)|सीटें\s+सीमित|सीमित\s+सीटें"
+    r"|\b(?:jaldi|turant|abhi|aaj\s+hi)\s+(?:pay|payment|confirm|jama|bhejo|bhejein|karo|karein|karen|kare)\b"
+    r"|\b\d+\s*ghante\s+(?:ke\s+)?(?:andar|me|mein)\b|\bseats?\s+(?:limited|kam)\s+(?:hai|hain)\b"
+)
+HI_MSG_RE = _HI(
+    r"(?:व्हाट्सएप|व्हाट्सऐप|टेलीग्राम)\s*(?:पर|पे)\s*(?:ही\s+)?(?:संपर्क|मैसेज|बात|जुड़ें|जुड़िए)"
+    r"|(?:सिर्फ|केवल)\s+(?:व्हाट्सएप|टेलीग्राम)"
+    r"|\b(?:sirf|keval|only)\s+(?:whatsapp|telegram)\s+(?:pe|par)\b"
+)
+HI_DOCS_RE = _HI(
+    r"(?:आधार|पैन\s*कार्ड|पैन|बैंक\s*(?:डिटेल|विवरण|खाता|अकाउंट)|ओटीपी|OTP)\s*(?:नंबर\s+|कार्ड\s+)?(?:की\s+फोटो\s+)?(?:भेजें|भेजो|भेजिए|शेयर|बताएं|बताओ|दें|दीजिए)"
+    r"|\b(?:aadhaa?r|pan\s*card|pan|bank\s+(?:details|account)|otp)\s+(?:bhejo|bhejein|bhejiye|share\s+karo|batao|bataiye|do|dijiye)\b"
+)
+HI_TASK_RE = _HI(
+    r"(?:लाइक|सब्सक्राइब|रिव्यू|रेटिंग)\s*[^.\n]{0,40}(?:कमाएं|कमाइए|कमाओ|कमाई|पैसे\s+कमा)"
+    r"|\b(?:like|subscribe|review|rating)\s+(?:karo|karke|kijiye|karein)\b[^.\n]{0,40}\b(?:kamao|kamaiye|kamaye|kamai|paise)\b"
+    r"|\bghar\s+baithe\s+(?:kamao|kamaiye|kamaye|kamai|paise)\b|घर\s+बैठे\s+(?:कमाएं|कमाइए|कमाई|पैसे)"
+)
+
+
+def _first_any(patterns, segs, allow_negated=True):
+    for p in patterns:
+        hit = _first(p, segs, allow_negated=allow_negated)
+        if hit:
+            return hit
+    return None
+
+
 def rule_fee(segs: list[Segment], text: str) -> list[Flag]:
-    hit = _first(FEE_RE, segs, allow_negated=False)
+    hit = _first_any((FEE_RE, HI_FEE_RE), segs, allow_negated=False)
     if not hit:
         return []
     seg, m = hit
@@ -366,7 +424,7 @@ def rule_fee(segs: list[Segment], text: str) -> list[Flag]:
 
 
 def rule_equipment(segs, text):
-    hit = _first(EQUIP_RE, segs, allow_negated=False)
+    hit = _first_any((EQUIP_RE, HI_EQUIP_RE), segs, allow_negated=False)
     if not hit:
         return []
     seg, m = hit
@@ -433,7 +491,7 @@ def rule_domain_mismatch(segs, text):
 
 
 def rule_messaging(segs, text):
-    hit = _first(MSG_RE, segs, allow_negated=False)
+    hit = _first_any((MSG_RE, HI_MSG_RE), segs, allow_negated=False)
     if not hit:
         return []
     seg, m = hit
@@ -442,7 +500,7 @@ def rule_messaging(segs, text):
 
 
 def rule_no_interview(segs, text):
-    hit = _first(NO_INTERVIEW_RE, segs)
+    hit = _first_any((NO_INTERVIEW_RE, HI_NO_INTERVIEW_RE), segs)
     if not hit:
         return []
     seg, m = hit
@@ -456,7 +514,7 @@ _EMPLOYER_PROMISE = re.compile(r"\b(?:we|we'll|we\s+will|will|shall|our\s+team|r
 
 def rule_urgency(segs, text):
     segs = [s for s in segs if not (_EMPLOYER_PROMISE.search(s.text) and not FEE_RE.search(s.text))]
-    hit = _first(URGENCY_RE, segs, allow_negated=False)
+    hit = _first_any((URGENCY_RE, HI_URGENCY_RE), segs, allow_negated=False)
     if not hit:
         return []
     seg, m = hit
@@ -465,7 +523,7 @@ def rule_urgency(segs, text):
 
 
 def rule_task(segs, text):
-    hit = _first(TASK_RE, segs, allow_negated=False)
+    hit = _first_any((TASK_RE, HI_TASK_RE), segs, allow_negated=False)
     if not hit:
         return []
     seg, m = hit
@@ -474,7 +532,7 @@ def rule_task(segs, text):
 
 
 def rule_docs(segs, text):
-    hit = _first(DOCS_RE, segs, allow_negated=False)
+    hit = _first_any((DOCS_RE, HI_DOCS_RE), segs, allow_negated=False)
     if not hit:
         return []
     seg, m = hit
